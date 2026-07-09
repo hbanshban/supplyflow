@@ -3,6 +3,7 @@ declare global {
     interface Request {
       context: {
         tenantId?: string;
+        tenantCode?: string;
         userId?: string;
         requestId: string;
       };

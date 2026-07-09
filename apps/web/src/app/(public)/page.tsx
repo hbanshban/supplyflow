@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { mockCategories } from "@supplyflow/shared";
 import { branding, whatsappLink } from "@/config/branding";
+import { getPublicTenantConfig } from "@/lib/api-client";
 
 const DOMAINS = [
   {
@@ -67,7 +68,22 @@ const WHY = [
   "Accompagnement technique pour identifier la bonne pièce",
 ];
 
-export default function HomePage() {
+function publicWhatsappLink(phone: string | undefined, message: string) {
+  if (!phone) {
+    return whatsappLink(message);
+  }
+
+  return `https://wa.me/${phone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(message)}`;
+}
+
+export default async function HomePage() {
+  const publicConfig = await getPublicTenantConfig();
+  const companyName = publicConfig?.displayName ?? branding.companyName;
+  const phones = publicConfig?.contact.phones?.length
+    ? publicConfig.contact.phones.join(" · ")
+    : branding.contact.phones.join(" · ");
+  const whatsapp = publicConfig?.contact.whatsapp ?? branding.contact.whatsapp;
+
   return (
     <>
       {/* Hero */}
@@ -89,7 +105,7 @@ export default function HomePage() {
               <span className="text-accent">livrée rapidement.</span>
             </h1>
             <p className="mt-5 max-w-xl text-lg text-gray-300">
-              {branding.companyName} fournit pièces de rechange, consommables et équipements aux
+              {companyName} fournit pièces de rechange, consommables et équipements aux
               secteurs minier, énergétique, automobile et BTP — avec un stock local à Nouakchott
               et un réseau de sourcing international.
             </p>
@@ -101,7 +117,7 @@ export default function HomePage() {
                 Demander un devis
               </Link>
               <a
-                href={whatsappLink("Bonjour, je souhaite un devis.")}
+                href={publicWhatsappLink(whatsapp, "Bonjour, je souhaite un devis.")}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-6 py-3 font-semibold text-white shadow-lg hover:bg-green-700"
@@ -118,7 +134,7 @@ export default function HomePage() {
             </div>
             <p className="mt-8 flex items-center gap-2 text-sm text-gray-400">
               <Phone className="h-4 w-4" aria-hidden />
-              {branding.contact.phones.join(" · ")}
+              {phones}
             </p>
           </div>
         </div>
@@ -193,7 +209,7 @@ export default function HomePage() {
       {/* Why + partnership image */}
       <section className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2">
         <div>
-          <h2 className="text-3xl font-bold">Pourquoi {branding.companyName} ?</h2>
+          <h2 className="text-3xl font-bold">Pourquoi {companyName} ?</h2>
           <ul className="mt-6 space-y-4">
             {WHY.map((w) => (
               <li key={w} className="flex items-start gap-3">
@@ -237,7 +253,7 @@ export default function HomePage() {
               Demander un devis gratuit
             </Link>
             <a
-              href={whatsappLink("Bonjour, j'ai un besoin en pièces/équipement.")}
+              href={publicWhatsappLink(whatsapp, "Bonjour, j'ai un besoin en pièces/équipement.")}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-lg border border-white/30 px-6 py-3 font-semibold hover:bg-white/10"

@@ -26,7 +26,7 @@ quotationsRouter.get(
       },
       include: {
         customer: true,
-        items: { orderBy: { sortOrder: "asc" } }
+        items: { orderBy: { sortOrder: "asc" }, include: { product: true } }
       },
       orderBy: { createdAt: "desc" }
     });
@@ -88,7 +88,7 @@ quotationsRouter.get(
       where: { id: req.params.id, tenantId, deletedAt: null },
       include: {
         customer: true,
-        items: { orderBy: { sortOrder: "asc" } }
+        items: { orderBy: { sortOrder: "asc" }, include: { product: true } }
       }
     });
 

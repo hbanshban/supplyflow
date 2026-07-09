@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { FileText, Receipt, Boxes, Inbox } from "lucide-react";
+import { Bot, FileText, Receipt, Boxes, Inbox } from "lucide-react";
 import {
   documentTotalMru,
   fmtMRU,
@@ -34,6 +34,26 @@ export default function AdminDashboard() {
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
+        <section className="rounded-xl border border-gray-200 bg-white">
+          <header className="flex items-center justify-between border-b border-gray-200 px-5 py-3">
+            <h2 className="font-semibold">Assistant IA commercial</h2>
+            <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600">Désactivé</span>
+          </header>
+          <div className="px-5 py-4">
+            <div className="flex items-start gap-3">
+              <span className="rounded-lg bg-red-50 p-2 text-primary">
+                <Bot className="h-5 w-5" aria-hidden />
+              </span>
+              <div>
+                <p className="font-medium">Demande client → suggestion de devis</p>
+                <p className="mt-1 text-sm leading-relaxed text-gray-600">
+                  Le backend expose un endpoint local protégé par feature flag. En mode développement activé, il renvoie une proposition déterministe sans appel IA externe.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Recent documents */}
         <section className="rounded-xl border border-gray-200 bg-white">
           <header className="flex items-center justify-between border-b border-gray-200 px-5 py-3">

@@ -1,12 +1,35 @@
 import type { Metadata } from "next";
 import { MapPin, Phone, Mail, MessageCircle, Clock } from "lucide-react";
 import { branding, whatsappLink } from "@/config/branding";
+import { getPublicTenantConfig } from "@/lib/api-client";
 import { ContactForm } from "./ContactForm";
 
 export const metadata: Metadata = { title: "Contact" };
 
-export default function ContactPage() {
+function publicWhatsappLink(phone: string | undefined, message: string) {
+  if (!phone) {
+    return whatsappLink(message);
+  }
+
+  return `https://wa.me/${phone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(message)}`;
+}
+
+export default async function ContactPage() {
   const b = branding;
+  const publicConfig = await getPublicTenantConfig();
+  const contact = publicConfig?.contact;
+  const address = [
+    contact?.addressLine1,
+    contact?.addressLine2,
+    contact?.city,
+    contact?.country
+  ]
+    .filter(Boolean)
+    .join(", ") || b.contact.address;
+  const phones = contact?.phones?.length ? contact.phones.join(" / ") : b.contact.phones.join(" / ");
+  const email = contact?.email ?? b.contact.email;
+  const whatsapp = contact?.whatsapp ?? b.contact.whatsapp;
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
       <h1 className="text-4xl font-bold">Contactez-nous</h1>
@@ -17,12 +40,12 @@ export default function ContactPage() {
 
       <div className="mt-10 grid gap-10 lg:grid-cols-2">
         <div className="space-y-5">
-          <InfoRow icon={<MapPin className="h-5 w-5" aria-hidden />} label="Adresse" value={b.contact.address} />
-          <InfoRow icon={<Phone className="h-5 w-5" aria-hidden />} label="Téléphone" value={b.contact.phones.join(" / ")} />
-          <InfoRow icon={<Mail className="h-5 w-5" aria-hidden />} label="E-mail" value={b.contact.email} />
+          <InfoRow icon={<MapPin className="h-5 w-5" aria-hidden />} label="Adresse" value={address} />
+          <InfoRow icon={<Phone className="h-5 w-5" aria-hidden />} label="Téléphone" value={phones} />
+          <InfoRow icon={<Mail className="h-5 w-5" aria-hidden />} label="E-mail" value={email} />
           <InfoRow icon={<Clock className="h-5 w-5" aria-hidden />} label="Horaires" value="Dimanche – Jeudi, 8h30 – 18h00" />
           <a
-            href={whatsappLink("Bonjour, j'ai une question.")}
+            href={publicWhatsappLink(whatsapp, "Bonjour, j'ai une question.")}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-5 py-3 font-semibold text-white hover:bg-green-700"

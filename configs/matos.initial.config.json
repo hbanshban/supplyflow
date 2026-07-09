@@ -261,6 +261,35 @@
     "stockOutTrigger": "delivery_note",
     "quoteReservationMode": "manual",
     "devisValidityDays": 30,
+    "featureFlags": {
+      "aiSalesAssistant": false
+    },
+    "publicServices": [
+      {
+        "code": "products",
+        "title": "Pièces de rechange industrielles & minières",
+        "description": "Composants, consommables et pièces techniques pour véhicules, engins, mines et industries.",
+        "href": "/catalogue"
+      },
+      {
+        "code": "inventory",
+        "title": "Stock local & livraison rapide",
+        "description": "Références critiques suivies en stock local pour accélérer les livraisons sur site.",
+        "href": "/catalogue"
+      },
+      {
+        "code": "quotations",
+        "title": "Demandes de devis",
+        "description": "Qualification des besoins clients et préparation de devis structurés.",
+        "href": "/devis"
+      },
+      {
+        "code": "rentals",
+        "title": "Location d'engins & équipements",
+        "description": "Module prêt pour la disponibilité, la réservation et le suivi des actifs louables.",
+        "href": "/location"
+      }
+    ],
     "tagline": "Pièces de rechange, fournitures industrielles et location d'engins",
     "currencyLegacyDisplay": { "code": "MRO", "factor": 10 },
     "plannedLocales": ["en", "ar"],

@@ -4,7 +4,10 @@ import helmet from "helmet";
 import { prisma } from "./db/prisma.js";
 import { errorHandler, notFound } from "./middleware/error-handler.js";
 import { requestContext } from "./middleware/request-context.js";
+import { tenantResolver } from "./middleware/tenant-resolver.js";
+import { aiSalesAssistantRouter } from "./modules/ai/sales-assistant.routes.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
+import { publicRouter } from "./modules/public/public.routes.js";
 import { quotationsRouter } from "./modules/quotations/quotations.routes.js";
 import { stockMovementsRouter } from "./modules/stock/stock-movements.routes.js";
 import { tenantsRouter } from "./modules/tenants/tenants.routes.js";
@@ -18,6 +21,7 @@ export function createApp() {
   app.use(cors());
   app.use(express.json({ limit: "2mb" }));
   app.use(requestContext);
+  app.use(tenantResolver);
 
   app.get("/health", (_req, res) => {
     res.json({
@@ -28,6 +32,8 @@ export function createApp() {
 
   const api = express.Router();
 
+  api.use("/public", publicRouter);
+  api.use("/ai/sales-assistant", aiSalesAssistantRouter);
   api.use("/auth", authRouter);
   api.use("/tenants", tenantsRouter);
   api.use(

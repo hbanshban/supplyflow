@@ -162,6 +162,537 @@ function bootstrapAdminEnv() {
   };
 }
 
+type TransactionClient = Omit<
+  PrismaClient,
+  "$connect" | "$disconnect" | "$on" | "$transaction" | "$use" | "$extends"
+>;
+
+const demoCategories = [
+  {
+    name: "Filtration",
+    slug: "filtration",
+    description: "Filtres a huile, gasoil, air et hydrauliques"
+  },
+  {
+    name: "Lubrifiants",
+    slug: "lubrifiants",
+    description: "Huiles moteur, hydrauliques et graisses industrielles"
+  },
+  {
+    name: "Batteries",
+    slug: "batteries",
+    description: "Batteries vehicules legers, poids lourds et engins"
+  },
+  {
+    name: "Pneumatiques",
+    slug: "pneumatiques",
+    description: "Pneus VL, PL, genie civil et manutention"
+  },
+  {
+    name: "Hydraulique",
+    slug: "hydraulique",
+    description: "Flexibles, raccords, vannes et tubes techniques"
+  }
+];
+
+const demoProducts = [
+  {
+    sku: "FIL-H-2205",
+    name: "Filtre a huile moteur HD",
+    categorySlug: "filtration",
+    description: "Filtre a huile haute capacite pour moteurs diesel d'engins.",
+    unitOfMeasure: "piece",
+    salePrice: 850,
+    costPrice: 590,
+    reorderPoint: 20,
+    demoStockQty: 48
+  },
+  {
+    sku: "FIL-G-1044",
+    name: "Filtre a gasoil separateur d'eau",
+    categorySlug: "filtration",
+    description: "Filtre separateur eau/gasoil pour groupes et camions.",
+    unitOfMeasure: "piece",
+    salePrice: 1200,
+    costPrice: 790,
+    reorderPoint: 15,
+    demoStockQty: 14
+  },
+  {
+    sku: "LUB-15W40-208",
+    name: "Huile moteur 15W-40 (fut 208 L)",
+    categorySlug: "lubrifiants",
+    description: "Huile moteur diesel toutes marques, fut de 208 litres.",
+    unitOfMeasure: "fut",
+    salePrice: 38500,
+    costPrice: 31000,
+    reorderPoint: 5,
+    demoStockQty: 12
+  },
+  {
+    sku: "LUB-HYD68-20",
+    name: "Huile hydraulique ISO 68 (bidon 20 L)",
+    categorySlug: "lubrifiants",
+    description: "Fluide hydraulique pour engins TP et presses industrielles.",
+    unitOfMeasure: "bidon",
+    salePrice: 4200,
+    costPrice: 3300,
+    reorderPoint: 12,
+    demoStockQty: 35
+  },
+  {
+    sku: "BAT-12-180",
+    name: "Batterie 12V 180Ah poids lourd",
+    categorySlug: "batteries",
+    description: "Batterie demarrage renforcee pour camions et engins.",
+    unitOfMeasure: "piece",
+    salePrice: 9800,
+    costPrice: 7600,
+    reorderPoint: 8,
+    demoStockQty: 16
+  },
+  {
+    sku: "BAT-12-70",
+    name: "Batterie 12V 70Ah vehicule leger",
+    categorySlug: "batteries",
+    description: "Batterie sans entretien pour vehicules legers et pick-up.",
+    unitOfMeasure: "piece",
+    salePrice: 4500,
+    costPrice: 3500,
+    reorderPoint: 10,
+    demoStockQty: 28
+  },
+  {
+    sku: "PNE-1200R24",
+    name: "Pneu 12.00R24 chantier",
+    categorySlug: "pneumatiques",
+    description: "Pneu poids lourd usage mixte route/piste.",
+    unitOfMeasure: "piece",
+    salePrice: 0,
+    costPrice: 0,
+    reorderPoint: 8,
+    demoStockQty: 20
+  },
+  {
+    sku: "PNE-1775-25",
+    name: "Pneu 17.5-25 chargeuse",
+    categorySlug: "pneumatiques",
+    description: "Pneu genie civil pour chargeuses sur pneus.",
+    unitOfMeasure: "piece",
+    salePrice: 0,
+    costPrice: 0,
+    reorderPoint: 4,
+    demoStockQty: 8
+  },
+  {
+    sku: "HYD-FLX-12",
+    name: "Flexible hydraulique 1/2 pouce au metre",
+    categorySlug: "hydraulique",
+    description: "Flexible 2 tresses acier, serti sur mesure a l'atelier.",
+    unitOfMeasure: "metre",
+    salePrice: 950,
+    costPrice: 650,
+    reorderPoint: 100,
+    demoStockQty: 240
+  },
+  {
+    sku: "HYD-VNE-DN50",
+    name: "Vanne a boisseau DN50",
+    categorySlug: "hydraulique",
+    description: "Vanne industrielle pour reseaux fluides.",
+    unitOfMeasure: "piece",
+    salePrice: 3200,
+    costPrice: 2350,
+    reorderPoint: 6,
+    demoStockQty: 18
+  }
+];
+
+const demoCustomers = [
+  {
+    customerCode: "CLI-DEMO-001",
+    name: "Societe Miniere du Sahel (demo)",
+    taxIdentifier: "DEMO-001",
+    email: "achats@sms-demo.local",
+    phone: "+222 45 00 00 01",
+    city: "Zouerat",
+    billingAddress: {
+      addressLine1: "BP 123",
+      city: "Zouerat",
+      country: "Mauritanie"
+    }
+  },
+  {
+    customerCode: "CLI-DEMO-002",
+    name: "BTP Chinguetti Sarl (demo)",
+    taxIdentifier: "DEMO-002",
+    email: "contact@btpc-demo.local",
+    phone: "+222 45 00 00 02",
+    city: "Nouakchott",
+    billingAddress: {
+      addressLine1: "Ilot K 45",
+      city: "Nouakchott",
+      country: "Mauritanie"
+    }
+  }
+];
+
+const demoSuppliers = [
+  {
+    supplierCode: "FRS-DEMO-001",
+    name: "Global Parts Trading FZE (demo)",
+    email: "sales@gpt-demo.local",
+    phone: "+971 50 000 0001",
+    address: {
+      city: "Dubai",
+      country: "Emirats Arabes Unis"
+    }
+  },
+  {
+    supplierCode: "FRS-DEMO-002",
+    name: "Maghreb Lubrifiants SA (demo)",
+    email: "ventes@ml-demo.local",
+    phone: "+212 600 000 004",
+    address: {
+      city: "Casablanca",
+      country: "Maroc"
+    }
+  }
+];
+
+function lineTotal(quantity: number, unitPrice: number) {
+  return quantity * unitPrice;
+}
+
+async function seedDemoData(tx: TransactionClient, tenantId: string, currency: string) {
+  const categoryIds = new Map<string, string>();
+  for (const [index, category] of demoCategories.entries()) {
+    const record = await tx.productCategory.upsert({
+      where: {
+        tenantId_slug: {
+          tenantId,
+          slug: category.slug
+        }
+      },
+      update: {
+        name: category.name,
+        description: category.description,
+        sortOrder: index + 1,
+        status: "active",
+        deletedAt: null
+      },
+      create: {
+        tenantId,
+        name: category.name,
+        slug: category.slug,
+        description: category.description,
+        sortOrder: index + 1,
+        status: "active"
+      }
+    });
+    categoryIds.set(category.slug, record.id);
+  }
+
+  const productIds = new Map<string, string>();
+  for (const product of demoProducts) {
+    const record = await tx.product.upsert({
+      where: {
+        tenantId_sku: {
+          tenantId,
+          sku: product.sku
+        }
+      },
+      update: {
+        categoryId: categoryIds.get(product.categorySlug),
+        name: product.name,
+        description: product.description,
+        unitOfMeasure: product.unitOfMeasure,
+        salePrice: product.salePrice,
+        costPrice: product.costPrice,
+        reorderPoint: product.reorderPoint,
+        metadata: toJsonValue({
+          demo: true,
+          demoStockQty: product.demoStockQty,
+          priceVisibility: product.salePrice > 0 ? "public" : "sur_demande"
+        }),
+        status: "active",
+        deletedAt: null
+      },
+      create: {
+        tenantId,
+        categoryId: categoryIds.get(product.categorySlug),
+        sku: product.sku,
+        name: product.name,
+        description: product.description,
+        unitOfMeasure: product.unitOfMeasure,
+        salePrice: product.salePrice,
+        costPrice: product.costPrice,
+        reorderPoint: product.reorderPoint,
+        metadata: toJsonValue({
+          demo: true,
+          demoStockQty: product.demoStockQty,
+          priceVisibility: product.salePrice > 0 ? "public" : "sur_demande"
+        }),
+        status: "active"
+      }
+    });
+    productIds.set(product.sku, record.id);
+  }
+
+  const location = await tx.stockLocation.upsert({
+    where: {
+      tenantId_code: {
+        tenantId,
+        code: "MAIN"
+      }
+    },
+    update: {
+      name: "Depot principal MATOS (demo)",
+      type: "warehouse",
+      status: "active",
+      deletedAt: null
+    },
+    create: {
+      tenantId,
+      code: "MAIN",
+      name: "Depot principal MATOS (demo)",
+      type: "warehouse",
+      status: "active"
+    }
+  });
+
+  await tx.stockMovement.deleteMany({
+    where: {
+      tenantId,
+      sourceType: "demo_bootstrap"
+    }
+  });
+
+  await tx.stockMovement.createMany({
+    data: demoProducts.slice(0, 8).map((product) => ({
+      tenantId,
+      productId: productIds.get(product.sku)!,
+      locationId: location.id,
+      movementType: "purchase_in",
+      quantity: product.demoStockQty,
+      unitCost: product.costPrice,
+      sourceType: "demo_bootstrap",
+      notes: "Stock initial de demonstration"
+    }))
+  });
+
+  const customerIds = new Map<string, string>();
+  for (const customer of demoCustomers) {
+    const record = await tx.customer.upsert({
+      where: {
+        tenantId_customerCode: {
+          tenantId,
+          customerCode: customer.customerCode
+        }
+      },
+      update: {
+        name: customer.name,
+        taxIdentifier: customer.taxIdentifier,
+        email: customer.email,
+        phone: customer.phone,
+        billingAddress: toJsonValue(customer.billingAddress),
+        shippingAddress: toJsonValue(customer.billingAddress),
+        status: "active",
+        deletedAt: null
+      },
+      create: {
+        tenantId,
+        customerCode: customer.customerCode,
+        type: "company",
+        name: customer.name,
+        taxIdentifier: customer.taxIdentifier,
+        email: customer.email,
+        phone: customer.phone,
+        billingAddress: toJsonValue(customer.billingAddress),
+        shippingAddress: toJsonValue(customer.billingAddress),
+        status: "active"
+      }
+    });
+    customerIds.set(customer.customerCode, record.id);
+  }
+
+  for (const supplier of demoSuppliers) {
+    await tx.supplier.upsert({
+      where: {
+        tenantId_supplierCode: {
+          tenantId,
+          supplierCode: supplier.supplierCode
+        }
+      },
+      update: {
+        name: supplier.name,
+        email: supplier.email,
+        phone: supplier.phone,
+        address: toJsonValue(supplier.address),
+        status: "active",
+        deletedAt: null
+      },
+      create: {
+        tenantId,
+        supplierCode: supplier.supplierCode,
+        name: supplier.name,
+        email: supplier.email,
+        phone: supplier.phone,
+        address: toJsonValue(supplier.address),
+        status: "active"
+      }
+    });
+  }
+
+  const quotationLines = [
+    { sku: "FIL-H-2205", description: "Filtre a huile moteur HD", quantity: 20, unitPrice: 850 },
+    { sku: "FIL-G-1044", description: "Filtre a gasoil separateur d'eau", quantity: 20, unitPrice: 1200 },
+    { sku: "LUB-15W40-208", description: "Huile moteur 15W-40 (fut 208 L)", quantity: 2, unitPrice: 38500 }
+  ];
+  const quotationSubtotal = quotationLines.reduce(
+    (sum, line) => sum + lineTotal(line.quantity, line.unitPrice),
+    0
+  );
+  const quotation = await tx.quotation.upsert({
+    where: {
+      tenantId_quotationNumber: {
+        tenantId,
+        quotationNumber: "DEV-DEMO-0001"
+      }
+    },
+    update: {
+      customerId: customerIds.get("CLI-DEMO-001"),
+      issueDate: new Date("2026-07-09"),
+      validUntil: new Date("2026-08-08"),
+      currency,
+      subtotalAmount: quotationSubtotal,
+      discountAmount: 0,
+      taxAmount: 0,
+      totalAmount: quotationSubtotal,
+      terms: "Validite demo 30 jours",
+      notes: "Devis de demonstration genere par bootstrap.",
+      status: "sent",
+      sentAt: new Date("2026-07-09T09:00:00.000Z"),
+      deletedAt: null
+    },
+    create: {
+      tenantId,
+      quotationNumber: "DEV-DEMO-0001",
+      customerId: customerIds.get("CLI-DEMO-001"),
+      issueDate: new Date("2026-07-09"),
+      validUntil: new Date("2026-08-08"),
+      currency,
+      subtotalAmount: quotationSubtotal,
+      discountAmount: 0,
+      taxAmount: 0,
+      totalAmount: quotationSubtotal,
+      terms: "Validite demo 30 jours",
+      notes: "Devis de demonstration genere par bootstrap.",
+      status: "sent",
+      sentAt: new Date("2026-07-09T09:00:00.000Z")
+    }
+  });
+
+  await tx.quotationItem.deleteMany({
+    where: {
+      tenantId,
+      quotationId: quotation.id
+    }
+  });
+  await tx.quotationItem.createMany({
+    data: quotationLines.map((line, index) => ({
+      tenantId,
+      quotationId: quotation.id,
+      productId: productIds.get(line.sku),
+      description: line.description,
+      quantity: line.quantity,
+      unitPrice: line.unitPrice,
+      discountAmount: 0,
+      taxRate: 0,
+      taxAmount: 0,
+      lineTotal: lineTotal(line.quantity, line.unitPrice),
+      sortOrder: index + 1
+    }))
+  });
+
+  const invoice = await tx.invoice.upsert({
+    where: {
+      tenantId_invoiceNumber: {
+        tenantId,
+        invoiceNumber: "FAC-DEMO-0001"
+      }
+    },
+    update: {
+      customerId: customerIds.get("CLI-DEMO-001"),
+      quotationId: quotation.id,
+      issueDate: new Date("2026-07-09"),
+      dueDate: new Date("2026-08-08"),
+      currency,
+      subtotalAmount: quotationSubtotal,
+      discountAmount: 0,
+      taxAmount: 0,
+      totalAmount: quotationSubtotal,
+      paidAmount: 0,
+      balanceDue: quotationSubtotal,
+      notes: "Facture de demonstration generee par bootstrap.",
+      status: "issued",
+      issuedAt: new Date("2026-07-09T10:00:00.000Z"),
+      deletedAt: null
+    },
+    create: {
+      tenantId,
+      invoiceNumber: "FAC-DEMO-0001",
+      customerId: customerIds.get("CLI-DEMO-001"),
+      quotationId: quotation.id,
+      issueDate: new Date("2026-07-09"),
+      dueDate: new Date("2026-08-08"),
+      currency,
+      subtotalAmount: quotationSubtotal,
+      discountAmount: 0,
+      taxAmount: 0,
+      totalAmount: quotationSubtotal,
+      paidAmount: 0,
+      balanceDue: quotationSubtotal,
+      notes: "Facture de demonstration generee par bootstrap.",
+      status: "issued",
+      issuedAt: new Date("2026-07-09T10:00:00.000Z")
+    }
+  });
+
+  await tx.invoiceItem.deleteMany({
+    where: {
+      tenantId,
+      invoiceId: invoice.id
+    }
+  });
+  await tx.invoiceItem.createMany({
+    data: quotationLines.map((line, index) => ({
+      tenantId,
+      invoiceId: invoice.id,
+      productId: productIds.get(line.sku),
+      description: line.description,
+      quantity: line.quantity,
+      unitPrice: line.unitPrice,
+      discountAmount: 0,
+      taxRate: 0,
+      taxAmount: 0,
+      lineTotal: lineTotal(line.quantity, line.unitPrice),
+      sortOrder: index + 1
+    }))
+  });
+
+  return {
+    categories: demoCategories.length,
+    products: demoProducts.length,
+    customers: demoCustomers.length,
+    suppliers: demoSuppliers.length,
+    stockLocations: 1,
+    stockMovements: demoProducts.slice(0, 8).length,
+    quotations: 1,
+    invoices: 1
+  };
+}
+
 function buildTenantConfig(config: CompanyConfig, configPath: string) {
   const logoResolvedPath = resolveAssetPath(configPath, config.branding.logoPath);
   const faviconResolvedPath = resolveAssetPath(configPath, config.branding.faviconPath);
@@ -181,6 +712,7 @@ function buildTenantConfig(config: CompanyConfig, configPath: string) {
     },
     localization: config.localization,
     seo: config.seo,
+    settings: config.settings,
     documentSequences: config.documentSequences
   };
 }
@@ -424,6 +956,8 @@ async function bootstrap(config: CompanyConfig, configPath: string) {
         }
       }
 
+      const demoSeed = await seedDemoData(tx, tenant.id, config.localization.currency);
+
       await tx.auditLog.create({
         data: {
           tenantId: tenant.id,
@@ -437,7 +971,8 @@ async function bootstrap(config: CompanyConfig, configPath: string) {
             modules: config.modules,
             roleCount: config.roles.length,
             permissionCount: permissionCatalog.length,
-            adminCreatedOrUpdated: Boolean(adminUserId)
+            adminCreatedOrUpdated: Boolean(adminUserId),
+            demoSeed
           }
         }
       });
@@ -449,7 +984,8 @@ async function bootstrap(config: CompanyConfig, configPath: string) {
         permissionCount: permissionCatalog.length,
         roleCount: config.roles.length,
         sequenceCount: config.documentSequences.length,
-        adminCreatedOrUpdated: Boolean(adminUserId)
+        adminCreatedOrUpdated: Boolean(adminUserId),
+        demoSeed
       };
     });
 

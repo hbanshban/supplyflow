@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Wrench, Package, Droplets, Truck, Warehouse, Headphones } from "lucide-react";
+import { getPublicTenantConfig } from "@/lib/api-client";
 
 export const metadata: Metadata = { title: "Services" };
 
@@ -13,7 +14,26 @@ const SERVICES = [
   { icon: Headphones, image: "/images/matos/field-inspection.jpg", title: "Support technique", text: "Identification de pièces, vérification de compatibilité et conseil sur vos équipements." },
 ];
 
-export default function ServicesPage() {
+const SERVICE_VISUALS = [
+  { icon: Wrench, image: "/images/matos/mining-operations.jpg" },
+  { icon: Package, image: "/images/matos/pipes-banner.jpg" },
+  { icon: Droplets, image: "/images/matos/heavy-tires.jpg" },
+  { icon: Truck, image: "/images/matos/port-logistics.jpg" },
+  { icon: Warehouse, image: "/images/matos/warehouse-logistics.jpg" },
+  { icon: Headphones, image: "/images/matos/field-inspection.jpg" },
+];
+
+export default async function ServicesPage() {
+  const publicConfig = await getPublicTenantConfig();
+  const services = publicConfig?.services.length
+    ? publicConfig.services.map((service, index) => ({
+        ...service,
+        icon: SERVICE_VISUALS[index % SERVICE_VISUALS.length].icon,
+        image: SERVICE_VISUALS[index % SERVICE_VISUALS.length].image,
+        text: service.description
+      }))
+    : SERVICES;
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
       <h1 className="text-4xl font-bold">Nos services</h1>
@@ -21,7 +41,7 @@ export default function ServicesPage() {
         Un partenaire unique pour l&apos;approvisionnement, le stock et l&apos;équipement de vos opérations.
       </p>
       <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {SERVICES.map((s) => (
+        {services.map((s) => (
           <div key={s.title} className="group overflow-hidden rounded-2xl border border-gray-200 bg-white transition-shadow hover:shadow-lg">
             <div className="relative h-40 overflow-hidden bg-gray-100">
               {/* eslint-disable-next-line @next/next/no-img-element */}
