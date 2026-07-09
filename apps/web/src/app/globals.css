@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+/*
+ * Brand colors come from templates/<tenant>/branding.json.
+ * The root layout injects them as CSS custom properties on <html>;
+ * the values below are neutral fallbacks only.
+ */
+:root {
+  --brand-primary: #b91c1c;
+  --brand-primary-dark: #7f1d1d;
+  --brand-secondary: #1e3a8a;
+  --brand-accent: #f5d80c;
+  --brand-ink: #1c1917;
+}
+
+@theme inline {
+  --color-primary: var(--brand-primary);
+  --color-primary-dark: var(--brand-primary-dark);
+  --color-secondary: var(--brand-secondary);
+  --color-accent: var(--brand-accent);
+  --color-ink: var(--brand-ink);
+}
+
+body {
+  @apply bg-white text-ink antialiased;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+}
+
+/* A4-like sheet for document previews */
+.doc-sheet {
+  width: 100%;
+  max-width: 794px;
+  min-height: 1000px;
+  background: white;
+  color: #1c1917;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .doc-print-area,
+  .doc-print-area * {
+    visibility: visible;
+  }
+  .doc-print-area {
+    position: absolute;
+    inset: 0;
+    margin: 0 !important;
+    box-shadow: none !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

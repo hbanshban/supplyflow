@@ -1,0 +1,29 @@
+{
+  "name": "supplyflow",
+  "private": true,
+  "version": "0.1.0",
+  "description": "SupplyFlow — generic commerce, stock & rental platform. First tenant: MATOS (matosets.com).",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev:web",
+    "dev:web": "npm run dev -w @supplyflow/web",
+    "dev:api": "npm run dev -w @supplyflow/api",
+    "build": "npm run build --workspaces --if-present",
+    "build:web": "npm run build -w @supplyflow/web",
+    "build:api": "npm run build -w @supplyflow/api",
+    "start:web": "npm run start -w @supplyflow/web",
+    "start:api": "npm run start -w @supplyflow/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm test -w @supplyflow/api",
+    "prisma:generate": "npm run prisma:generate -w @supplyflow/api",
+    "prisma:validate": "npm run prisma:validate -w @supplyflow/api",
+    "prisma:migrate": "npm run prisma:migrate -w @supplyflow/api",
+    "seed:dev": "npm run seed:dev -w @supplyflow/api",
+    "seed:dry-run": "npm run seed:dry-run -w @supplyflow/api",
+    "tenant:bootstrap": "npm run tenant:bootstrap -w @supplyflow/api --",
+    "init:company": "node scripts/init-company.mjs"
+  }
+}

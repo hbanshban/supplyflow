@@ -1,0 +1,66 @@
+{
+  "tenantCode": "default",
+  "tenantName": "SupplyFlow Demo",
+  "status": "active",
+  "modules": [
+    "customers",
+    "suppliers",
+    "products",
+    "inventory",
+    "quotations",
+    "invoices",
+    "delivery_notes",
+    "purchase_orders",
+    "rentals",
+    "settings",
+    "users",
+    "audit"
+  ],
+  "localization": {
+    "defaultLocale": "fr",
+    "enabledLocales": ["fr"],
+    "timezone": "UTC",
+    "currency": "MRU"
+  },
+  "contact": {
+    "phones": ["+000 00 00 00 00"],
+    "whatsapp": "+00000000000",
+    "addressLine1": "Adresse à configurer",
+    "city": "Ville",
+    "country": "Pays"
+  },
+  "legal": {
+    "legalName": "SupplyFlow Demo Company"
+  },
+  "bank": {},
+  "branding": {
+    "primaryColor": "#B91C1C",
+    "secondaryColor": "#1E3A8A",
+    "accentColor": "#F5D80C",
+    "textColor": "#1C1917"
+  },
+  "seo": {
+    "title": "SupplyFlow",
+    "description": "Plateforme de gestion commerciale, stock et location.",
+    "keywords": []
+  },
+  "documentSequences": [
+    { "documentType": "quotation", "prefix": "DEV", "pattern": "DEV-{YYYY}-{SEQ4}" },
+    { "documentType": "invoice", "prefix": "FAC", "pattern": "FAC-{YYYY}-{SEQ4}" },
+    { "documentType": "delivery_note", "prefix": "BL", "pattern": "BL-{YYYY}-{SEQ4}" },
+    { "documentType": "purchase_order", "prefix": "BC", "pattern": "BC-{YYYY}-{SEQ4}" },
+    { "documentType": "rental_booking", "prefix": "LOC", "pattern": "LOC-{YYYY}-{SEQ4}" }
+  ],
+  "roles": [
+    {
+      "name": "Super Admin",
+      "slug": "super-admin",
+      "isSystem": true,
+      "permissions": ["settings.manage"]
+    }
+  ],
+  "settings": {
+    "devisValidityDays": 30,
+    "tagline": "Gestion commerciale, stock et location"
+  }
+}

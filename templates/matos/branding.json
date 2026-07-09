@@ -1,0 +1,43 @@
+{
+  "tenantSlug": "matos",
+  "companyName": "MATOS",
+  "legalName": "ETS MATOS FOURNITURES",
+  "tagline": "Pièces de rechange, fournitures industrielles et location d'engins",
+  "logoPath": "/branding/logo.jpeg",
+  "colors": {
+    "primary": "#C0181F",
+    "primaryDark": "#8F0F15",
+    "secondary": "#1E3A8A",
+    "accent": "#F5D80C",
+    "ink": "#1C1917"
+  },
+  "contact": {
+    "phones": ["+222 36 30 21 10", "+222 33 43 43 00"],
+    "email": "Matosets@gmail.com",
+    "whatsapp": "+22236302110",
+    "address": "Tevragh Zeina Ilot ZRF 0097, Nouakchott, Mauritanie",
+    "website": "https://matosets.com"
+  },
+  "legal": {
+    "nif": "00043836"
+  },
+  "bank": {
+    "name": "BPM",
+    "accountHolder": "ETS MATOS FOURNITURES",
+    "accountNumber": "1002949"
+  },
+  "currency": {
+    "code": "MRU",
+    "legacyDisplay": { "code": "MRO", "factor": 10 }
+  },
+  "documents": {
+    "devisValidityDays": 30,
+    "numberingPatterns": {
+      "devis": "DEV-{YYYY}-{seq}",
+      "facture": "FAC-{YYYY}-{seq}",
+      "bon_livraison": "BL-{YYYY}-{seq}",
+      "bon_commande": "BC-{YYYY}-{seq}"
+    }
+  },
+  "locales": { "default": "fr", "enabled": ["fr"], "planned": ["en", "ar"] }
+}
