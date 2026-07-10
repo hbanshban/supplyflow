@@ -1,0 +1,50 @@
+# Classic MATOS MVP Status
+
+This branch implements the classic ERP-light path in parallel with CAI validation.
+
+## Implemented
+
+- Isolated branch/worktree: `feat/matos-classic-mvp`
+- Local PostgreSQL via Docker Compose
+- Prisma migrate/generate/validate path
+- MATOS tenant bootstrap idempotency
+- Local admin auth/RBAC MVP
+- API-backed admin reads for:
+  - products
+  - customers
+  - suppliers
+  - stock movements and stock summary
+  - quotations
+  - invoices
+  - delivery notes
+  - company settings
+- API-backed creation for:
+  - products
+  - customers
+  - suppliers
+  - quotations/devis
+- Browser-print document preview for DB-backed quotations, invoices, and BLs where endpoints exist
+- Deterministic AI/CAI assistant remains local-only and feature-flagged
+
+## Demo Flow
+
+1. Start Postgres.
+2. Run Prisma migrate.
+3. Bootstrap MATOS with local admin env vars.
+4. Start API.
+5. Start web.
+6. Log in at `/admin/login`.
+7. Create a customer.
+8. Create a product.
+9. Create a devis from `/admin/devis`.
+10. Open the document preview and use browser print to PDF.
+
+## Known Limitations
+
+- Local MVP auth uses `localStorage`; production must use hardened sessions.
+- Product/customer/supplier edit forms are not fully polished yet.
+- Invoice conversion exists in the API from accepted quotations; full invoice UI actions are still light.
+- BL creation endpoint exists from invoice or quotation; full BL UI creation action is still light.
+- Stock adjustments are listed and summarized; adjustment modal still needs a write handler.
+- Server-side PDF generation is intentionally deferred.
+- WhatsApp API integration is intentionally not implemented.

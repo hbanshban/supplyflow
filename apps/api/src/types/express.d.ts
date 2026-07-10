@@ -5,6 +5,9 @@ declare global {
         tenantId?: string;
         tenantCode?: string;
         userId?: string;
+        userEmail?: string;
+        roles?: string[];
+        permissions?: string[];
         requestId: string;
       };
     }

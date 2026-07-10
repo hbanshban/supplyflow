@@ -123,3 +123,32 @@ Expected demo flow:
 2. Public tenant config returns MATOS branding/contact/services without bank, SMTP, role, permission, or admin data.
 3. Admin products/customers/devis read API data after bootstrap.
 4. If the API is offline, the web app still builds and falls back to local demo config/data.
+
+## Classic MATOS MVP Login
+
+For a local admin user, bootstrap with local-only env vars:
+
+```bash
+TENANT_BOOTSTRAP_ADMIN_EMAIL=admin@supplyflow.local \
+TENANT_BOOTSTRAP_ADMIN_PASSWORD=<local-only-password> \
+TENANT_BOOTSTRAP_ADMIN_NAME="SupplyFlow Admin" \
+npm run tenant:bootstrap -- --config configs/matos.initial.config.json
+```
+
+On PowerShell:
+
+```powershell
+$env:TENANT_BOOTSTRAP_ADMIN_EMAIL="admin@supplyflow.local"
+$env:TENANT_BOOTSTRAP_ADMIN_PASSWORD="<local-only-password>"
+$env:TENANT_BOOTSTRAP_ADMIN_NAME="SupplyFlow Admin"
+npm run tenant:bootstrap -- --config configs/matos.initial.config.json
+```
+
+Then open:
+
+- `http://localhost:3000/admin/login`
+- `http://localhost:3000/admin/produits`
+- `http://localhost:3000/admin/clients`
+- `http://localhost:3000/admin/devis`
+
+The MVP stores the local auth token in `localStorage`. Production must use hardened server-side sessions or httpOnly cookies.

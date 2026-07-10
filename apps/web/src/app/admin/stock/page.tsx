@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowDownUp } from "lucide-react";
 import { mockStockMovements, mockProducts, type StockMovement } from "@supplyflow/shared";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -10,6 +10,7 @@ import { RoleGuard } from "@/components/ui/RoleGuard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { StatCard } from "@/components/ui/StatCard";
 import { fmtDate } from "@supplyflow/shared";
+import { listStockMovements, listStockSummary, type StockSummaryRow } from "@/lib/api-client";
 
 const columns: Column<StockMovement>[] = [
   { key: "date", header: "Date", render: (m) => fmtDate(m.date) },
@@ -29,7 +30,27 @@ const columns: Column<StockMovement>[] = [
 
 export default function StockPage() {
   const [modal, setModal] = useState(false);
-  const low = mockProducts.filter((p) => p.stockQty <= p.minStock);
+  const [movements, setMovements] = useState<StockMovement[]>(mockStockMovements);
+  const [summary, setSummary] = useState<StockSummaryRow[] | undefined>();
+  const low = summary ? summary.filter((p) => p.lowStock) : mockProducts.filter((p) => p.stockQty <= p.minStock);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadStock() {
+      const [apiMovements, apiSummary] = await Promise.all([listStockMovements(), listStockSummary()]);
+      if (cancelled) return;
+      if (apiMovements) setMovements(apiMovements);
+      if (apiSummary) setSummary(apiSummary);
+    }
+
+    void loadStock();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <>
       <PageHeader
@@ -44,11 +65,11 @@ export default function StockPage() {
         }
       />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <StatCard label="Références en stock" value={String(mockProducts.length)} />
+        <StatCard label="Références en stock" value={String(summary?.length ?? mockProducts.length)} />
         <StatCard label="Sous le seuil" value={String(low.length)} tone={low.length ? "warning" : "success"} hint={low.map((p) => p.sku).join(", ") || "aucune"} />
-        <StatCard label="Mouvements (7 j)" value={String(mockStockMovements.length)} />
+        <StatCard label="Mouvements" value={String(movements.length)} />
       </div>
-      <DataTable columns={columns} rows={mockStockMovements} searchKeys={["productName", "productSku", "reason"]} emptyTitle="Aucun mouvement" />
+      <DataTable columns={columns} rows={movements} searchKeys={["productName", "productSku", "reason"]} emptyTitle="Aucun mouvement" />
       <FormModal open={modal} onClose={() => setModal(false)} title="Ajustement de stock" submitLabel="Enregistrer (démo)">
         <Field label="Référence produit" name="sku" required placeholder="FIL-H-2205" />
         <Field label="Quantité (+/-)" name="qty" type="number" required />

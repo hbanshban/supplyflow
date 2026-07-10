@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { FormModal, Field } from "@/components/ui/FormModal";
 import { RoleGuard } from "@/components/ui/RoleGuard";
-import { listCustomers } from "@/lib/api-client";
+import { createCustomer, listCustomers } from "@/lib/api-client";
 
 const columns: Column<Customer>[] = [
   { key: "code", header: "Code", render: (c) => <span className="font-mono text-xs">{c.code}</span> },
@@ -29,6 +29,7 @@ export default function ClientsPage() {
   const [modal, setModal] = useState(false);
   const [customers, setCustomers] = useState<Customer[]>(mockCustomers);
   const [source, setSource] = useState<"api" | "demo">("demo");
+  const [error, setError] = useState<string | undefined>();
 
   useEffect(() => {
     let cancelled = false;
@@ -50,6 +51,14 @@ export default function ClientsPage() {
     };
   }, []);
 
+  async function reloadCustomers() {
+    const apiCustomers = await listCustomers();
+    if (apiCustomers) {
+      setCustomers(apiCustomers);
+      setSource("api");
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -64,9 +73,33 @@ export default function ClientsPage() {
         }
       />
       <DataTable columns={columns} rows={customers} searchKeys={["name", "code", "phone", "city"]} emptyTitle="Aucun client" />
-      <FormModal open={modal} onClose={() => setModal(false)} title="Nouveau client" submitLabel="Créer (démo)">
+      {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      <FormModal
+        open={modal}
+        onClose={() => setModal(false)}
+        title="Nouveau client"
+        submitLabel="Créer"
+        onSubmit={(data) => {
+          void (async () => {
+            try {
+              setError(undefined);
+              await createCustomer({
+                name: String(data.get("name") ?? ""),
+                phone: String(data.get("phone") ?? ""),
+                email: String(data.get("email") ?? ""),
+                taxIdentifier: String(data.get("nif") ?? ""),
+                city: String(data.get("city") ?? "")
+              });
+              await reloadCustomers();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Création client impossible.");
+            }
+          })();
+        }}
+      >
         <Field label="Nom / Raison sociale" name="name" required />
         <Field label="Téléphone" name="phone" type="tel" required />
+        <Field label="E-mail" name="email" type="email" />
         <Field label="NIF" name="nif" />
         <Field label="Ville" name="city" />
       </FormModal>
