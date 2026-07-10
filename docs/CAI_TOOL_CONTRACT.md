@@ -28,8 +28,14 @@ ProductMatch = {
   confidence (0..1), reason
 }
 ```
-Deterministic: tokenizes `query`, scores substring hits over name/sku/brand/description,
-ranks by confidence. `stockAvailable` = signed sum of posted stock movements.
+Deterministic: tokenizes `query` on non-alphanumerics, **drops French/English stopwords**
+(`et, ou, pour, le, la, de, du, avec, client, devis, …`; if that empties the query the raw
+tokens are kept), scores substring hits over name/sku/brand/description, ranks by confidence
+then name. `confidence = matchedTokens / totalTokens`, so `< 1` means a partial match.
+`stockAvailable` = signed sum of posted stock movements.
+
+> Stopword filtering matters: without it, `le` matches inside `vehicule leger` and silently
+> reorders results. See the local-DB validation doc.
 
 ## 2. `supplyflow.checkStock` — `POST /api/v1/cai/tools/check-stock`
 
@@ -95,11 +101,23 @@ stock ⇒ **warnings**, not errors. Provide either `customerId` or `customerDraf
   "normalizedRequest": "…",
   "detectedProducts": [{ "term", "productId|null", "name|null", "matched", "quantity|null" }],
   "detectedCustomerName": "Ahmed"|null,
-  "missingInformation": ["Quantités non précisées."],
+  "missingInformation": ["Quantités non précisées (1 par défaut) — à confirmer."],
   "recommendedNextAction": "Préparer un brouillon de devis (validation humaine requise)."
 } }
 ```
-Read-only deterministic parse (keyword seeds + catalog lookup + customer/quantity heuristics).
+Read-only deterministic parse. Semantics (validated against the real catalog):
+
+- **`term`** = a keyword seed plus at most 2 qualifier tokens, stopping at a stopword or
+  another seed. So `"filtre Hilux et batterie 12V"` yields `"filtre hilux"` and `"batterie 12v"` —
+  never one term bleeding into the next.
+- **`quantity`** is set only from an explicit quantity (`3 x`, `2 unités`, `2 pcs`) or a number
+  immediately preceding the product word (`2 filtres`). A digit glued to a letter (`12V`, `180Ah`)
+  is a **spec, never a quantity**, and yields `null`.
+- Duplicate products are proposed once.
+- When the top match has `confidence < 1`, `missingInformation` gains a
+  `Correspondance partielle à vérifier: « <term> » → <product>` line, so a human can see that
+  part of the request (e.g. a vehicle model absent from the catalog) was not actually matched.
+- Omitted quantities default to `1` in the draft and are flagged in `missingInformation`.
 
 ---
 

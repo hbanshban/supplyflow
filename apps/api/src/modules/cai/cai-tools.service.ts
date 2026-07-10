@@ -56,6 +56,24 @@ function signedQuantity(type: StockMovementType, quantity: number): number {
   return quantity; // manual_adjustment: caller stores signed value
 }
 
+/**
+ * French/English connector words. They carry no catalog meaning and, left in the
+ * query, they distort confidence scoring (e.g. "le" matching "leger" in a product
+ * name). Filtered out of search tokens and used as phrase boundaries.
+ */
+const STOPWORDS: ReadonlySet<string> = new Set([
+  "et", "ou", "pour", "le", "la", "les", "un", "une", "de", "du", "des", "au", "aux",
+  "avec", "sans", "dans", "sur", "client", "devis", "prepare", "prépare", "svp",
+  "merci", "the", "and", "for", "a",
+]);
+
+/** Split on non-alphanumerics (keeps "12v" intact); drop stopwords unless that empties the list. */
+function tokenize(query: string): string[] {
+  const raw = query.toLowerCase().split(/[^a-z0-9à-ÿ]+/).filter(Boolean);
+  const filtered = raw.filter((t) => !STOPWORDS.has(t));
+  return filtered.length ? filtered : raw;
+}
+
 /** Sum posted stock movements per location for a product. */
 async function stockByLocation(db: Db, tenantId: string, productId: string) {
   const movements = await db.stockMovement.findMany({
@@ -99,7 +117,7 @@ export async function searchProducts(
 ): Promise<SearchProductsOutput> {
   const query = (input.query ?? "").trim();
   const limit = Math.min(Math.max(input.limit ?? 10, 1), 50);
-  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const terms = tokenize(query);
 
   const products = await db.product.findMany({
     where: {
@@ -347,7 +365,13 @@ export async function createQuotationDraft(
 // 5. summarizeInquiry (deterministic parse; read-only)
 // ---------------------------------------------------------------------------
 
-const QUANTITY_RE = /(\d+)\s*(x|unités?|pcs?|pieces?)?/gi;
+/**
+ * An explicit quantity only: "3 x", "3 unités", "2 pcs". A bare number glued to a
+ * letter (e.g. "12V", "180Ah") is a spec, NOT a quantity — it must never be read as one.
+ */
+const EXPLICIT_QTY_RE = /\b(\d+)\s*(?:x|unit[ée]s?|pcs?|pi[eè]ces?)\b/i;
+/** A number immediately preceding the product word, e.g. "2 filtres". */
+const LEADING_QTY_RE = /(\d+)\s*$/;
 // Prefer an explicit "client <Nom>" mention; capture 1–2 name words, stop at punctuation.
 const CUSTOMER_RE =
   /\bclients?\s+(?:le\s+|la\s+|du\s+|de\s+)?([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'\-]+(?:\s+[A-ZÀ-Ÿ][A-Za-zÀ-ÿ'\-]+)?)/i;
@@ -378,36 +402,67 @@ export async function summarizeInquiry(
 
   // Find keyword seeds present in the text, then try to match a real product.
   const detectedProducts = [];
+  const seenProductIds = new Set<string>();
+  /** Terms where the catalog matched only some tokens (e.g. "hilux" not in catalog). */
+  const partialMatches: string[] = [];
   for (const seed of KEYWORD_SEEDS) {
-    if (!lower.includes(seed)) continue;
-    // capture a short phrase around the seed for context (e.g. "filtre hilux")
-    const phraseMatch = new RegExp(`${seed}[a-zà-ÿ0-9\\s]{0,20}`, "i").exec(lower);
-    const term = (phraseMatch?.[0] ?? seed).trim();
+    const idx = lower.indexOf(seed);
+    if (idx < 0) continue;
+
+    // Build "<seed> <up to 2 qualifier tokens>", stopping at a stopword or another
+    // seed. Prevents "filtre" from swallowing "et batterie 12v".
+    const after = lower.slice(idx + seed.length);
+    const qualifiers: string[] = [];
+    for (const token of after.split(/[^a-z0-9à-ÿ]+/).filter(Boolean)) {
+      if (STOPWORDS.has(token) || KEYWORD_SEEDS.includes(token)) break;
+      qualifiers.push(token);
+      if (qualifiers.length >= 2) break;
+    }
+    const term = [seed, ...qualifiers].join(" ");
+
     const found = await searchProducts(db, tenantId, {
       tenantCode: input.tenantCode,
       query: term,
       limit: 1,
     });
     const top = found.matches[0];
-    // quantity heuristic near the seed
-    QUANTITY_RE.lastIndex = 0;
-    const qtyMatch = QUANTITY_RE.exec(term);
+    if (top && seenProductIds.has(top.productId)) continue; // don't propose the same product twice
+    if (top) {
+      seenProductIds.add(top.productId);
+      // Not every token matched (e.g. a vehicle model absent from the catalog).
+      if (top.confidence < 1) partialMatches.push(`« ${term} » → ${top.name}`);
+    }
+
+    // Quantity: explicit unit ("3 x", "2 unités") or a number right before the seed
+    // ("2 filtres"). Never a spec like "12V" / "180Ah".
+    const explicit = EXPLICIT_QTY_RE.exec(term);
+    const leading = LEADING_QTY_RE.exec(lower.slice(0, idx));
+    const quantity = explicit ? Number(explicit[1]) : leading ? Number(leading[1]) : null;
+
     detectedProducts.push({
       term,
       productId: top?.productId ?? null,
       name: top?.name ?? null,
       matched: Boolean(top),
-      quantity: qtyMatch ? Number(qtyMatch[1]) : null,
+      quantity,
     });
   }
 
   const missingInformation: string[] = [];
   if (!detectedCustomerName) missingInformation.push("Nom du client non détecté.");
-  if (detectedProducts.every((p) => p.quantity === null)) {
-    missingInformation.push("Quantités non précisées.");
+  if (detectedProducts.length === 0) {
+    missingInformation.push("Aucun article identifié dans la demande.");
+  }
+  if (detectedProducts.some((p) => p.quantity === null)) {
+    missingInformation.push("Quantités non précisées (1 par défaut) — à confirmer.");
   }
   if (detectedProducts.some((p) => !p.matched)) {
     missingInformation.push("Certains articles ne correspondent à aucun produit du catalogue.");
+  }
+  if (partialMatches.length) {
+    missingInformation.push(
+      `Correspondance partielle à vérifier: ${partialMatches.join(" ; ")}.`,
+    );
   }
 
   const recommendedNextAction = detectedProducts.some((p) => p.matched)

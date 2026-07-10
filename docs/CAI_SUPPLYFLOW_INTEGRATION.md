@@ -2,6 +2,11 @@
 
 **Status:** controlled MVP (deterministic, draft-only). No external LLM is wired.
 **First tenant:** MATOS. **Scope:** intentionally small and verifiable.
+**Validated against a real local PostgreSQL on 2026-07-10** — see
+[CAI_SUPPLYFLOW_LOCAL_DB_VALIDATION.md](./CAI_SUPPLYFLOW_LOCAL_DB_VALIDATION.md).
+That run confirmed the safety invariants in the database (no invoice, no stock movement,
+draft with no document number) and surfaced three parser defects that the mocks had hidden;
+all three are fixed and covered by regression tests.
 
 > Lesson from the earlier Fennec Shipping attempt: the failure mode is an
 > over-scoped, autonomous AI acting on real records. This design inverts that —
@@ -47,6 +52,11 @@
   service-to-service auth (API key or mTLS) on `/api/v1/cai/*`, plus mapping
   `requestedByUserId` to a real authenticated admin session so RBAC still applies to
   the human who approves the draft.
+
+> ⚠️ **Known gap (confirmed in local validation):** `/api/v1/cai/*` currently has no
+> service-to-service authentication. Anything that can reach the API and knows the
+> `tenantCode` can call the tools. This is acceptable for a local, flag-gated demo and
+> **must be closed before the API is exposed on any network.**
 
 ## 4. Tool interface
 

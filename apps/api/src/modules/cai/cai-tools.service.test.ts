@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { checkStock, createQuotationDraft, searchProducts } from "./cai-tools.service.js";
+import {
+  checkStock,
+  createQuotationDraft,
+  searchProducts,
+  summarizeInquiry,
+} from "./cai-tools.service.js";
 import type { CaiActor } from "@supplyflow/shared";
 
 /**
@@ -93,6 +98,81 @@ describe("checkStock", () => {
   });
 });
 
+/**
+ * Regression suite for defects found only against the REAL seeded catalog
+ * (local-DB validation). The earlier hand-crafted mocks hid all three:
+ *   1. the "filtre" seed greedily swallowed "et batterie 12v" and matched a BATTERY
+ *   2. "12V" (a spec) was read as quantity 12
+ *   3. stopwords ("le") matched inside product names ("vehicule leger")
+ */
+describe("summarizeInquiry — real-catalog regressions", () => {
+  const REAL_CATALOG = [
+    { id: "fg", name: "Filtre a gasoil separateur d'eau", sku: "FIL-G-1044", brand: "", description: "", salePrice: 1200, category: { name: "Filtration" } },
+    { id: "fh", name: "Filtre a huile moteur HD", sku: "FIL-H-2205", brand: "", description: "", salePrice: 850, category: { name: "Filtration" } },
+    { id: "b180", name: "Batterie 12V 180Ah poids lourd", sku: "BAT-12-180", brand: "", description: "", salePrice: 9800, category: { name: "Batteries" } },
+    { id: "b70", name: "Batterie 12V 70Ah vehicule leger", sku: "BAT-12-70", brand: "", description: "", salePrice: 4500, category: { name: "Batteries" } },
+  ];
+
+  const DEMO = "Prépare un devis pour filtre Hilux et batterie 12V pour le client Ahmed.";
+
+  function catalogDb() {
+    return makeDb({
+      product: { findMany: vi.fn().mockResolvedValue(REAL_CATALOG), findFirst: vi.fn() },
+    }).db;
+  }
+
+  it("maps 'filtre' to a FILTER and 'batterie' to a BATTERY (no cross-contamination)", async () => {
+    const out = await summarizeInquiry(catalogDb() as never, "t1", {
+      tenantCode: "matos",
+      freeText: DEMO,
+    });
+    const byTerm = Object.fromEntries(out.detectedProducts.map((p) => [p.term, p.name]));
+    expect(byTerm["filtre hilux"]).toMatch(/^Filtre/);
+    expect(byTerm["batterie 12v"]).toMatch(/^Batterie/);
+  });
+
+  it("never reads the spec '12V' as a quantity", async () => {
+    const out = await summarizeInquiry(catalogDb() as never, "t1", {
+      tenantCode: "matos",
+      freeText: DEMO,
+    });
+    expect(out.detectedProducts.every((p) => p.quantity === null)).toBe(true);
+    expect(out.missingInformation.some((m) => /Quantit/i.test(m))).toBe(true);
+  });
+
+  it("detects the customer and flags the partial 'Hilux' match for human review", async () => {
+    const out = await summarizeInquiry(catalogDb() as never, "t1", {
+      tenantCode: "matos",
+      freeText: DEMO,
+    });
+    expect(out.detectedCustomerName).toBe("Ahmed");
+    expect(out.missingInformation.some((m) => /partielle/i.test(m))).toBe(true);
+  });
+
+  it("reads an explicit quantity ('3 x') and a leading quantity ('2 filtres')", async () => {
+    const explicit = await summarizeInquiry(catalogDb() as never, "t1", {
+      tenantCode: "matos",
+      freeText: "batterie 3 x pour le client Ahmed",
+    });
+    expect(explicit.detectedProducts[0].quantity).toBe(3);
+
+    const leading = await summarizeInquiry(catalogDb() as never, "t1", {
+      tenantCode: "matos",
+      freeText: "2 filtre a huile pour le client Ahmed",
+    });
+    expect(leading.detectedProducts[0].quantity).toBe(2);
+  });
+
+  it("stopwords do not inflate confidence ('le' must not match 'leger')", async () => {
+    const out = await searchProducts(catalogDb() as never, "t1", {
+      tenantCode: "matos",
+      query: "batterie 12v pour le client",
+    });
+    // The 180Ah must not be beaten by the 70Ah merely because "le" occurs in "leger".
+    expect(out.matches[0].name).toBe("Batterie 12V 180Ah poids lourd");
+  });
+});
+
 describe("createQuotationDraft", () => {
   it("creates a DRAFT only, writes audit, and never touches invoices or stock", async () => {
     const { db, invoiceCreate, stockMovementCreate, auditCreate } = makeDb({
@@ -132,6 +212,23 @@ describe("createQuotationDraft", () => {
     const createArg = (db.quotation.create as ReturnType<typeof vi.fn>).mock.calls[0][0];
     expect(createArg.data.status).toBe("draft");
     expect(createArg.data.quotationNumber).toBeNull();
+  });
+
+  it("regression: does not read a spec like '12V' as a quantity", async () => {
+    const { db } = makeDb({
+      product: {
+        findFirst: vi.fn().mockResolvedValue({ id: "p1", name: "Batterie 12V", salePrice: 100 }),
+        findMany: vi.fn(),
+      },
+    });
+    const out = await createQuotationDraft(
+      db as never,
+      "tenant-1",
+      "MRU",
+      { tenantCode: "matos", customerDraft: { name: "X" }, items: [{ productId: "p1", description: "Batterie 12V", quantity: 1 }], source: "cai" },
+      actor,
+    );
+    expect(out.items[0].quantity).toBe(1);
   });
 
   it("warns (does not fail) when the customer only exists as a draft suggestion", async () => {
