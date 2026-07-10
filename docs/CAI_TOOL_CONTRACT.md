@@ -3,14 +3,19 @@
 Canonical types: `packages/shared/src/cai-tools.ts` (imported by both SupplyFlow API
 and, later, the CAI adapter). Implementation: `apps/api/src/modules/cai/`.
 
+**Access control (Phase A.1)** — every `/api/v1/cai/*` call passes a service gate *before*
+any tool runs: `CAI_TOOLS_ENABLED` must be true, and unless a non-production local-demo
+bypass is enabled, a valid `Authorization: Bearer <CAI_TOOLS_SERVICE_TOKEN>` is required.
+Details: [CAI_TOOLS_AUTH.md](./CAI_TOOLS_AUTH.md).
+
 **Common rules for every tool**
 - `tenantCode` is **required** and scopes all data access.
 - Each call carries an actor: `requestedByUserId` (human) or none (system actor), plus
   `source` (`cai | admin | system`). Both are audited.
-- Base path: `POST /api/v1/cai/...`. Gate: feature flag `ai_sales_assistant`.
+- Base path: `POST /api/v1/cai/...`. Gates: service token **and** feature flag `ai_sales_assistant`.
 - Envelope: success `{ "data": ... }`; error `{ "error": { "code", "message" } }`.
-- Error codes: `feature_disabled` (403), `TENANT_REQUIRED` (400), `TENANT_NOT_FOUND` (404),
-  `VALIDATION_ERROR` (400), `NOT_FOUND` (404).
+- Error codes: `feature_disabled` (403), `unauthorized` (401), `TENANT_REQUIRED` (400),
+  `TENANT_NOT_FOUND` (404), `VALIDATION_ERROR` (400), `NOT_FOUND` (404).
 
 ---
 
@@ -99,25 +104,37 @@ stock ⇒ **warnings**, not errors. Provide either `customerId` or `customerDraf
 ```json
 { "data": {
   "normalizedRequest": "…",
-  "detectedProducts": [{ "term", "productId|null", "name|null", "matched", "quantity|null" }],
+  "detectedProducts": [{ "term", "productId|null", "name|null", "matched", "quantity|null", "confidence?" }],
   "detectedCustomerName": "Ahmed"|null,
+  "detectedCompatibility": [{ "term": "hilux", "resolved": false }],
+  "detectedSpecifications": [{ "term": "12v", "label": "tension" }],
   "missingInformation": ["Quantités non précisées (1 par défaut) — à confirmer."],
-  "recommendedNextAction": "Préparer un brouillon de devis (validation humaine requise)."
+  "recommendedNextAction": "Préparer un brouillon de devis (validation humaine requise).",
+  "requiresCompatibilityConfirmation": true
 } }
 ```
-Read-only deterministic parse. Semantics (validated against the real catalog):
+Read-only deterministic parse. **All domain words come from the tenant's
+`search_vocabulary` setting** — the parser hard-codes no industry, product, or vehicle.
+See [CAI_SEARCH_VOCABULARY.md](./CAI_SEARCH_VOCABULARY.md).
 
-- **`term`** = a keyword seed plus at most 2 qualifier tokens, stopping at a stopword or
-  another seed. So `"filtre Hilux et batterie 12V"` yields `"filtre hilux"` and `"batterie 12v"` —
-  never one term bleeding into the next.
+Semantics (validated against the real catalog):
+
+- **`term`** = a product term from the vocabulary plus at most 2 qualifier tokens, stopping at a
+  stopword, another product term, or a **compatibility term**. So `"filtre Hilux et batterie 12V"`
+  yields `"filtre"` and `"batterie 12v"` — never one term bleeding into the next, and a vehicle
+  model never leaks into the product query.
+- **`detectedCompatibility`** — words describing what a product *fits* (`hilux`). `resolved` is
+  always `false` today: the catalog holds no compatibility data, so the assistant reports the term
+  and demands human confirmation rather than implying a match.
+- **`detectedSpecifications`** — measurable specs (`12v` → `tension`). Never a quantity.
 - **`quantity`** is set only from an explicit quantity (`3 x`, `2 unités`, `2 pcs`) or a number
   immediately preceding the product word (`2 filtres`). A digit glued to a letter (`12V`, `180Ah`)
   is a **spec, never a quantity**, and yields `null`.
-- Duplicate products are proposed once.
-- When the top match has `confidence < 1`, `missingInformation` gains a
-  `Correspondance partielle à vérifier: « <term> » → <product>` line, so a human can see that
-  part of the request (e.g. a vehicle model absent from the catalog) was not actually matched.
-- Omitted quantities default to `1` in the draft and are flagged in `missingInformation`.
+- **`confidence` < 1** ⇒ a `Correspondance partielle à vérifier` line in `missingInformation`.
+- Two products tying for the best score ⇒ a `Plusieurs produits correspondent — préciser la
+  référence: … FIL-G-1044, FIL-H-2205` line. The operator chooses.
+- Duplicate products are proposed once. Omitted quantities default to `1` in the draft and are flagged.
+- `requiresCompatibilityConfirmation` is `true` whenever any compatibility term was detected.
 
 ---
 

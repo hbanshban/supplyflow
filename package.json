@@ -24,6 +24,7 @@
     "seed:dev": "npm run seed:dev -w @supplyflow/api",
     "seed:dry-run": "npm run seed:dry-run -w @supplyflow/api",
     "tenant:bootstrap": "npm run tenant:bootstrap -w @supplyflow/api --",
+    "cai:load-vocabulary": "npm run cai:load-vocabulary -w @supplyflow/api --",
     "init:company": "node scripts/init-company.mjs"
   }
 }

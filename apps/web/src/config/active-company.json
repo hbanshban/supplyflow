@@ -400,6 +400,7 @@
     "featureFlags": {
       "aiSalesAssistant": false
     },
+    "showAiAssistantInAdmin": false,
     "publicServices": [
       {
         "code": "products",

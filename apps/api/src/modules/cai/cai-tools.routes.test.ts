@@ -8,6 +8,8 @@ import { caiToolsRouter } from "./cai-tools.routes.js";
 vi.mock("../../db/prisma.js", () => ({
   prisma: {
     tenant: { findFirst: vi.fn() },
+    companySetting: { findFirst: vi.fn() },
+    productCategory: { findMany: vi.fn() },
     product: { findMany: vi.fn(), findFirst: vi.fn() },
     customer: { findMany: vi.fn(), findFirst: vi.fn() },
     stockMovement: { findMany: vi.fn(), create: vi.fn() },
@@ -44,6 +46,9 @@ function tenantFixture(enabled: boolean) {
 describe("CAI tool endpoints", () => {
   beforeEach(() => {
     vi.mocked(prisma.tenant.findFirst).mockReset();
+    // No tenant vocabulary => parser derives product terms from the catalog.
+    vi.mocked(prisma.companySetting.findFirst).mockReset().mockResolvedValue(null as never);
+    vi.mocked(prisma.productCategory.findMany).mockReset().mockResolvedValue([] as never);
     vi.mocked(prisma.product.findMany).mockReset().mockResolvedValue([] as never);
     vi.mocked(prisma.product.findFirst).mockReset().mockResolvedValue(null as never);
     vi.mocked(prisma.customer.findMany).mockReset().mockResolvedValue([] as never);

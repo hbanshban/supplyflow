@@ -43,14 +43,27 @@ quotationsRouter.post(
     const { items: rawItems, ...quotationData } = req.body as Record<string, unknown> & {
       items?: Parameters<typeof normalizeQuotationItems>[0];
     };
+    if (rawItems !== undefined && !Array.isArray(rawItems)) {
+      throw new AppError(400, "VALIDATION_ERROR", "Le champ « items » doit être une liste.");
+    }
     const { items, totals } = normalizeQuotationItems(rawItems);
 
     const created = await prisma.$transaction(async (tx) => {
+      const quotationNumber =
+        typeof quotationData.quotationNumber === "string" && quotationData.quotationNumber
+          ? quotationData.quotationNumber
+          : await nextDocumentNumber(tx, tenantId, "quotation");
       const quotation = await tx.quotation.create({
         data: {
           ...quotationData,
           ...totals,
           tenantId,
+          quotationNumber,
+          status: "draft",
+          issueDate:
+            typeof quotationData.issueDate === "string" || quotationData.issueDate instanceof Date
+              ? quotationData.issueDate
+              : new Date(),
           createdById: req.context.userId,
           items: {
             create: items.map((item) => ({
@@ -60,7 +73,10 @@ quotationsRouter.post(
             }))
           }
         },
-        include: { items: true }
+        include: {
+          customer: true,
+          items: { orderBy: { sortOrder: "asc" }, include: { product: true } }
+        }
       });
 
       await writeAudit(tx, {
@@ -123,7 +139,7 @@ quotationsRouter.patch(
       const quotation = await tx.quotation.update({
         where: { id: req.params.id },
         data: quotationPatch,
-        include: { items: true }
+        include: { items: { include: { product: true } } }
       });
 
       await writeAudit(tx, {
@@ -284,6 +300,7 @@ quotationsRouter.post(
           tenantId,
           customerId: quotation.customerId,
           quotationId: quotation.id,
+          invoiceNumber: await nextDocumentNumber(tx, tenantId, "invoice"),
           currency: quotation.currency,
           subtotalAmount: quotation.subtotalAmount,
           discountAmount: quotation.discountAmount,
@@ -308,7 +325,7 @@ quotationsRouter.post(
             }))
           }
         },
-        include: { items: true }
+        include: { items: { include: { product: true } }, customer: true }
       });
 
       const updatedQuotation = await tx.quotation.update({

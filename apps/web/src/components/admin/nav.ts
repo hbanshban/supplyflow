@@ -15,13 +15,18 @@ import {
   ShieldCheck,
   Settings,
   Wand2,
+  Inbox,
   type LucideIcon,
 } from "lucide-react";
+
+import { showAiAssistantInAdmin } from "@/config/features";
 
 export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** When set, the item renders only if the corresponding feature is visible. */
+  requiresFeature?: "aiAssistant";
 }
 
 export interface NavGroup {
@@ -29,13 +34,19 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-export const ADMIN_NAV: NavGroup[] = [
+/** Full navigation, including optional add-on modules. Filtered below. */
+const ALL_ADMIN_NAV: NavGroup[] = [
   {
     title: "Général",
     items: [
       { href: "/admin", label: "Tableau de bord", icon: LayoutDashboard },
       { href: "/admin/vente", label: "Espace vendeur", icon: Zap },
-      { href: "/admin/assistant-ia", label: "Assistant IA commercial", icon: Wand2 },
+      {
+        href: "/admin/assistant-ia",
+        label: "Assistant IA commercial",
+        icon: Wand2,
+        requiresFeature: "aiAssistant",
+      },
     ],
   },
   {
@@ -53,6 +64,7 @@ export const ADMIN_NAV: NavGroup[] = [
       { href: "/admin/factures", label: "Factures", icon: Receipt },
       { href: "/admin/bons-livraison", label: "Bons de livraison", icon: Truck },
       { href: "/admin/clients", label: "Clients", icon: Users },
+      { href: "/admin/demandes", label: "Demandes", icon: Inbox },
     ],
   },
   {
@@ -77,3 +89,16 @@ export const ADMIN_NAV: NavGroup[] = [
     ],
   },
 ];
+
+const FEATURE_VISIBILITY: Record<NonNullable<NavItem["requiresFeature"]>, boolean> = {
+  aiAssistant: showAiAssistantInAdmin,
+};
+
+/**
+ * Navigation actually rendered. Optional add-ons (e.g. the AI assistant) are
+ * omitted unless explicitly enabled, and empty groups disappear with them.
+ */
+export const ADMIN_NAV: NavGroup[] = ALL_ADMIN_NAV.map((group) => ({
+  ...group,
+  items: group.items.filter((item) => !item.requiresFeature || FEATURE_VISIBILITY[item.requiresFeature]),
+})).filter((group) => group.items.length > 0);
