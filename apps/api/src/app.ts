@@ -6,6 +6,7 @@ import { errorHandler, notFound } from "./middleware/error-handler.js";
 import { requestContext } from "./middleware/request-context.js";
 import { tenantResolver } from "./middleware/tenant-resolver.js";
 import { aiSalesAssistantRouter } from "./modules/ai/sales-assistant.routes.js";
+import { caiToolsRouter } from "./modules/cai/cai-tools.routes.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { publicRouter } from "./modules/public/public.routes.js";
 import { quotationsRouter } from "./modules/quotations/quotations.routes.js";
@@ -34,6 +35,7 @@ export function createApp() {
 
   api.use("/public", publicRouter);
   api.use("/ai/sales-assistant", aiSalesAssistantRouter);
+  api.use("/cai", caiToolsRouter);
   api.use("/auth", authRouter);
   api.use("/tenants", tenantsRouter);
   api.use(

@@ -177,6 +177,44 @@ export async function getPublicTenantConfig() {
   return getJson<PublicTenantConfig>("/public/tenant-config");
 }
 
+// ── CAI sales assistant (draft-only) ────────────────────────────────────────
+import type { SummarizeInquiryOutput, CreateQuotationDraftOutput } from "@supplyflow/shared";
+
+export interface CaiAssistantData {
+  summary: SummarizeInquiryOutput;
+  draft: CreateQuotationDraftOutput | null;
+  requiresHumanApproval: boolean;
+  notice: string;
+}
+
+export interface CaiAssistantResult {
+  ok: boolean;
+  errorCode?: string;
+  data?: CaiAssistantData;
+}
+
+/** Calls the deterministic assistant. Never sends anything; returns a draft only. */
+export async function caiDraftQuotationFromText(text: string): Promise<CaiAssistantResult> {
+  try {
+    const response = await fetch(endpoint("/cai/sales-assistant/draft-quotation"), {
+      method: "POST",
+      cache: "no-store",
+      headers: { "content-type": "application/json", "x-tenant-code": ACTIVE_TENANT_CODE },
+      body: JSON.stringify({ tenantCode: ACTIVE_TENANT_CODE, text })
+    });
+    const payload = (await response.json().catch(() => ({}))) as {
+      data?: CaiAssistantData;
+      error?: { code?: string };
+    };
+    if (!response.ok) {
+      return { ok: false, errorCode: payload.error?.code ?? `http_${response.status}` };
+    }
+    return { ok: true, data: payload.data };
+  } catch {
+    return { ok: false, errorCode: "api_unreachable" };
+  }
+}
+
 export async function listCompanySettings() {
   return getJson<ApiCompanySetting[]>("/company-settings");
 }

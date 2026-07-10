@@ -14,6 +14,7 @@ import {
   CalendarRange,
   ShieldCheck,
   Settings,
+  Wand2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -34,6 +35,7 @@ export const ADMIN_NAV: NavGroup[] = [
     items: [
       { href: "/admin", label: "Tableau de bord", icon: LayoutDashboard },
       { href: "/admin/vente", label: "Espace vendeur", icon: Zap },
+      { href: "/admin/assistant-ia", label: "Assistant IA commercial", icon: Wand2 },
     ],
   },
   {

@@ -2,6 +2,7 @@ export * from "./types";
 export * from "./format";
 export * from "./permissions";
 export * from "./company-config.schema";
+export * from "./cai-tools";
 export * from "./mock/catalog";
 export * from "./mock/partners";
 export * from "./mock/documents";
