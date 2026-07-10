@@ -140,6 +140,8 @@ type ApiStockMovement = {
 };
 
 export type StockSummaryRow = {
+  /** Mirror of productId so the row satisfies DataTable's `{ id: string }`. */
+  id: string;
   productId: string;
   sku: string;
   name: string;
@@ -427,7 +429,8 @@ export async function createSupplier(input: {
 }
 
 export async function listStockSummary() {
-  return getJson<StockSummaryRow[]>("/stock-movements/summary");
+  const rows = await getJson<StockSummaryRow[]>("/stock-movements/summary");
+  return rows?.map((row) => ({ ...row, id: row.productId }));
 }
 
 export async function listStockMovements(): Promise<StockMovement[] | undefined> {
@@ -568,4 +571,151 @@ export async function listInvoices(): Promise<TradeDocument[] | undefined> {
 export async function listDeliveryNotes(): Promise<TradeDocument[] | undefined> {
   const rows = await getJson<ApiDeliveryNote[]>("/delivery-notes");
   return rows?.map(deliveryNoteToDocument);
+}
+
+// ── Stock locations ─────────────────────────────────────────────────────────
+export type StockLocationRow = { id: string; code: string; name: string };
+
+export async function listStockLocations(): Promise<StockLocationRow[] | undefined> {
+  return getJson<StockLocationRow[]>("/stock-locations");
+}
+
+// ── Stock adjustments ───────────────────────────────────────────────────────
+/**
+ * Records a manual stock adjustment. `direction` is the UI concept
+ * (adjustment_in / adjustment_out); it maps to a signed quantity on a
+ * `manual_adjustment` movement. Throws with the API message on validation error.
+ */
+export async function createStockAdjustment(input: {
+  productId: string;
+  locationId: string;
+  direction: "adjustment_in" | "adjustment_out";
+  quantity: number;
+  reason?: string;
+}) {
+  const signed = input.direction === "adjustment_out" ? -Math.abs(input.quantity) : Math.abs(input.quantity);
+  return sendJson<{ id: string }>("/stock-movements", "POST", {
+    productId: input.productId,
+    locationId: input.locationId,
+    movementType: "manual_adjustment",
+    quantity: signed,
+    status: "posted",
+    notes: input.reason
+  });
+}
+
+// ── Quotation (devis) lifecycle ─────────────────────────────────────────────
+export async function sendQuotation(id: string) {
+  return sendJson<{ id: string; status: string }>(`/quotations/${id}/send`, "POST", {});
+}
+export async function acceptQuotation(id: string) {
+  return sendJson<{ id: string; status: string }>(`/quotations/${id}/accept`, "POST", {});
+}
+export async function convertQuotationToInvoice(id: string) {
+  return sendJson<{ invoice?: { id: string } }>(`/quotations/${id}/convert-to-invoice`, "POST", {});
+}
+
+// ── Invoice status transitions ──────────────────────────────────────────────
+export async function updateInvoiceStatus(id: string, status: string) {
+  return sendJson<{ id: string; status: string }>(`/invoices/${id}/status`, "PATCH", { status });
+}
+
+// ── Delivery notes ──────────────────────────────────────────────────────────
+export async function createDeliveryNote(input: { quotationId?: string; invoiceId?: string; notes?: string }) {
+  return sendJson<{ id: string }>("/delivery-notes", "POST", input);
+}
+
+export async function deliverDeliveryNote(id: string) {
+  return sendJson<{ id: string; status: string }>(`/delivery-notes/${id}/deliver`, "POST", {});
+}
+
+// ── Public inquiries ────────────────────────────────────────────────────────
+export type InquiryRow = {
+  id: string;
+  createdAt: string;
+  name: string;
+  phone: string;
+  email: string | null;
+  products: string | null;
+  message: string | null;
+  channel: string;
+};
+
+/** Public site → records a "Demande de devis". No auth. */
+export async function submitPublicInquiry(input: {
+  name: string;
+  phone: string;
+  email?: string;
+  products?: string;
+  message?: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const response = await fetch(endpoint("/public/inquiries"), {
+      method: "POST",
+      cache: "no-store",
+      headers: { "content-type": "application/json", "x-tenant-code": ACTIVE_TENANT_CODE },
+      body: JSON.stringify({ ...input, channel: "web" })
+    });
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as { error?: { message?: string } };
+      return { ok: false, error: payload.error?.message };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "api_unreachable" };
+  }
+}
+
+export async function listInquiries(): Promise<InquiryRow[] | undefined> {
+  return getJson<InquiryRow[]>("/inquiries");
+}
+
+// ── Dashboard metrics (client-side aggregation over existing endpoints) ──────
+export type DashboardMetrics = {
+  totalProducts: number;
+  lowStock: number;
+  customers: number;
+  suppliers: number;
+  openDevis: number;
+  unpaidInvoices: number;
+  pendingDeliveryNotes: number;
+  recentDocuments: TradeDocument[];
+  recentMovements: StockMovement[];
+  source: "api" | "unavailable";
+};
+
+export async function getDashboardMetrics(): Promise<DashboardMetrics | undefined> {
+  const [products, summary, customers, suppliers, quotations, invoices, deliveryNotes, movements] =
+    await Promise.all([
+      listProducts(),
+      listStockSummary(),
+      listCustomers(),
+      listSuppliers(),
+      listQuotations(),
+      listInvoices(),
+      listDeliveryNotes(),
+      listStockMovements()
+    ]);
+
+  if (!products && !customers && !quotations) return undefined; // API offline
+
+  const openDevis = (quotations ?? []).filter((d) => ["brouillon", "envoye"].includes(d.status)).length;
+  const unpaidInvoices = (invoices ?? []).filter((d) => !["paye", "annule", "cloture"].includes(d.status)).length;
+  const pendingDeliveryNotes = (deliveryNotes ?? []).filter((d) => d.status !== "livre" && d.status !== "signe").length;
+  const recentDocuments = [...(quotations ?? []), ...(invoices ?? []), ...(deliveryNotes ?? [])]
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+    .slice(0, 6);
+
+  return {
+    totalProducts: products?.length ?? 0,
+    lowStock: (summary ?? []).filter((s) => s.lowStock).length,
+    customers: customers?.length ?? 0,
+    suppliers: suppliers?.length ?? 0,
+    openDevis,
+    unpaidInvoices,
+    pendingDeliveryNotes,
+    recentDocuments,
+    recentMovements: (movements ?? []).slice(0, 6),
+    source: "api"
+  };
 }

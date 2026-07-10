@@ -43,6 +43,9 @@ quotationsRouter.post(
     const { items: rawItems, ...quotationData } = req.body as Record<string, unknown> & {
       items?: Parameters<typeof normalizeQuotationItems>[0];
     };
+    if (rawItems !== undefined && !Array.isArray(rawItems)) {
+      throw new AppError(400, "VALIDATION_ERROR", "Le champ « items » doit être une liste.");
+    }
     const { items, totals } = normalizeQuotationItems(rawItems);
 
     const created = await prisma.$transaction(async (tx) => {

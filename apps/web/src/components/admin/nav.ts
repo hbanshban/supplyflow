@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Settings,
   Wand2,
+  Inbox,
   type LucideIcon,
 } from "lucide-react";
 
@@ -63,6 +64,7 @@ const ALL_ADMIN_NAV: NavGroup[] = [
       { href: "/admin/factures", label: "Factures", icon: Receipt },
       { href: "/admin/bons-livraison", label: "Bons de livraison", icon: Truck },
       { href: "/admin/clients", label: "Clients", icon: Users },
+      { href: "/admin/demandes", label: "Demandes", icon: Inbox },
     ],
   },
   {

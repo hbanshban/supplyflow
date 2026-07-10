@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { mockDocuments, type TradeDocument } from "@supplyflow/shared";
 import { DocumentPreview } from "@/components/documents/DocumentPreview";
+import { DocumentActions } from "@/components/documents/DocumentActions";
 import { PrintButton } from "@/components/documents/PrintButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { getTradeDocument } from "@/lib/api-client";
@@ -22,6 +23,7 @@ export default function DocumentPreviewPage() {
   const id = params.id;
   const [doc, setDoc] = useState<TradeDocument | undefined>(() => mockDocuments.find((item) => item.id === id));
   const [source, setSource] = useState<"api" | "demo">("demo");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,7 +41,7 @@ export default function DocumentPreviewPage() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, reloadKey]);
 
   if (!doc) {
     return (
@@ -64,6 +66,11 @@ export default function DocumentPreviewPage() {
           <PrintButton />
         </div>
       </div>
+      {source === "api" && (
+        <div className="no-print mb-4">
+          <DocumentActions doc={doc} onChanged={() => setReloadKey((k) => k + 1)} />
+        </div>
+      )}
       <DocumentPreview doc={doc} />
     </div>
   );

@@ -1,25 +1,33 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, MessageCircle } from "lucide-react";
+import { CheckCircle2, MessageCircle, Loader2 } from "lucide-react";
 import { whatsappLink } from "@/config/branding";
+import { submitPublicInquiry } from "@/lib/api-client";
 
 /**
- * Quote request form — MOCK submission only.
- * Later: POST /api/v1/inquiries (kind: "devis" | "reservation").
+ * Quote request form. Submits to the public inquiry endpoint
+ * (POST /api/v1/public/inquiries). If the API is unreachable, it still offers a
+ * WhatsApp handoff so the visitor is never blocked.
  */
 export function QuoteRequestForm({ prefill, isRental }: { prefill: string; isRental: boolean }) {
   const [sent, setSent] = useState(false);
+  const [stored, setStored] = useState(false);
   const [summary, setSummary] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | undefined>();
 
   if (sent) {
     return (
       <div className="rounded-xl border border-green-200 bg-green-50 p-8 text-center">
         <CheckCircle2 className="mx-auto h-12 w-12 text-green-600" aria-hidden />
-        <h2 className="mt-4 text-xl font-bold text-green-900">Demande enregistrée (démonstration)</h2>
+        <h2 className="mt-4 text-xl font-bold text-green-900">
+          {stored ? "Demande envoyée — merci !" : "Demande prête à envoyer"}
+        </h2>
         <p className="mx-auto mt-2 max-w-md text-sm text-green-800">
-          L&apos;envoi réel sera activé avec le backend. En attendant, envoyez votre demande
-          directement sur WhatsApp :
+          {stored
+            ? "Nous vous recontacterons rapidement. Vous pouvez aussi nous joindre sur WhatsApp :"
+            : "Nous n'avons pas pu enregistrer la demande en ligne. Envoyez-la directement sur WhatsApp :"}
         </p>
         <a
           href={whatsappLink(summary)}
@@ -40,12 +48,34 @@ export function QuoteRequestForm({ prefill, isRental }: { prefill: string; isRen
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
-        setSummary(
-          `Bonjour, je souhaite un devis.\nType : ${data.get("kind")}\nSociété : ${data.get("company") || "—"}\nBesoin : ${data.get("details")}`,
-        );
-        setSent(true);
+        const name = String(data.get("name") ?? "");
+        const company = String(data.get("company") ?? "");
+        const phone = String(data.get("phone") ?? "");
+        const email = String(data.get("email") ?? "");
+        const kind = String(data.get("kind") ?? "");
+        const details = String(data.get("details") ?? "");
+        setSummary(`Bonjour, je souhaite un devis.\nType : ${kind}\nSociété : ${company || "—"}\nBesoin : ${details}`);
+        setSubmitting(true);
+        setError(undefined);
+        void (async () => {
+          const res = await submitPublicInquiry({
+            name: company ? `${name} (${company})` : name,
+            phone,
+            email: email || undefined,
+            products: kind,
+            message: details
+          });
+          setSubmitting(false);
+          if (!res.ok && res.error && res.error !== "api_unreachable") {
+            setError(res.error);
+            return;
+          }
+          setStored(res.ok);
+          setSent(true);
+        })();
       }}
     >
+      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="block text-sm">
           <span className="mb-1 block font-medium text-gray-700">Nom complet <span className="text-primary">*</span></span>
@@ -87,7 +117,8 @@ export function QuoteRequestForm({ prefill, isRental }: { prefill: string; isRen
         />
       </label>
 
-      <button type="submit" className="w-full rounded-lg bg-primary px-6 py-3 font-semibold text-white hover:bg-primary-dark sm:w-auto">
+      <button type="submit" disabled={submitting} className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 font-semibold text-white hover:bg-primary-dark disabled:opacity-40 sm:w-auto">
+        {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
         Envoyer la demande
       </button>
       <p className="text-xs text-gray-500">

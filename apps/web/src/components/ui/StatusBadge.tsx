@@ -30,6 +30,16 @@ const STYLES: Record<string, string> = {
   entree: "bg-green-100 text-green-800",
   sortie: "bg-blue-100 text-blue-800",
   ajustement: "bg-amber-100 text-amber-800",
+  stock_bas: "bg-amber-100 text-amber-800",
+  ok: "bg-green-100 text-green-800",
+  // invoice / delivery-note (raw DB statuses)
+  draft: "bg-gray-100 text-gray-700",
+  issued: "bg-blue-100 text-blue-800",
+  paid: "bg-green-100 text-green-800",
+  partial: "bg-amber-100 text-amber-800",
+  unpaid: "bg-amber-100 text-amber-800",
+  cancelled: "bg-red-100 text-red-800",
+  delivered: "bg-green-100 text-green-800",
 };
 
 const LABELS: Record<string, string> = {
@@ -61,6 +71,15 @@ const LABELS: Record<string, string> = {
   entree: "Entrée",
   sortie: "Sortie",
   ajustement: "Ajustement",
+  stock_bas: "Stock bas",
+  ok: "OK",
+  draft: "Brouillon",
+  issued: "Émise",
+  paid: "Payée",
+  partial: "Partiel",
+  unpaid: "Impayée",
+  cancelled: "Annulée",
+  delivered: "Livré",
 };
 
 export function StatusBadge({ status }: { status: string }) {

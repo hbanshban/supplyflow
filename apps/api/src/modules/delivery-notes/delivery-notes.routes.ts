@@ -2,6 +2,7 @@ import { Router } from "express";
 import { prisma } from "../../db/prisma.js";
 import { AppError } from "../../http/app-error.js";
 import { asyncHandler } from "../../http/async-handler.js";
+import { writeAudit } from "../audit/audit.service.js";
 import { nextDocumentNumber } from "../document-sequences/sequence.service.js";
 import { requirePermission } from "../rbac/rbac.middleware.js";
 import { requireTenantId } from "../../utils/tenant.js";
@@ -103,5 +104,79 @@ deliveryNotesRouter.post(
     });
 
     res.status(201).json({ data: created });
+  })
+);
+
+/**
+ * Mark a delivery note as delivered. This is the stock-exit trigger: on delivery,
+ * a `sale_out` stock movement is posted for each line so the stock decreases only
+ * when a human confirms the delivery. Idempotent — re-delivering does nothing.
+ */
+deliveryNotesRouter.post(
+  "/:id/deliver",
+  requirePermission("delivery_notes.write"),
+  asyncHandler(async (req, res) => {
+    const tenantId = requireTenantId(req);
+    const note = await prisma.deliveryNote.findFirst({
+      where: { id: req.params.id, tenantId, deletedAt: null },
+      include: { items: true }
+    });
+
+    if (!note) {
+      throw new AppError(404, "NOT_FOUND", "Delivery note not found.");
+    }
+    if (note.status === "delivered") {
+      return res.json({ data: note }); // idempotent
+    }
+
+    const location = await prisma.stockLocation.findFirst({
+      where: { tenantId },
+      orderBy: { createdAt: "asc" }
+    });
+    if (!location) {
+      throw new AppError(400, "NO_STOCK_LOCATION", "No stock location configured for this tenant.");
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      // Post one stock exit per line that references a product.
+      for (const item of note.items) {
+        if (!item.productId) continue;
+        await tx.stockMovement.create({
+          data: {
+            tenantId,
+            productId: item.productId,
+            locationId: location.id,
+            movementType: "sale_out",
+            quantity: item.quantity,
+            status: "posted",
+            sourceType: "delivery_note",
+            sourceId: note.id,
+            sourceLineId: item.id,
+            notes: `Sortie sur livraison ${note.deliveryNumber ?? note.id}`,
+            createdById: req.context.userId
+          }
+        });
+      }
+
+      const record = await tx.deliveryNote.update({
+        where: { id: note.id },
+        data: { status: "delivered", deliveryDate: new Date() },
+        include: deliveryNoteInclude
+      });
+
+      await writeAudit(tx, {
+        tenantId,
+        actorUserId: req.context.userId,
+        action: "delivery_note.delivered",
+        entityType: "delivery_note",
+        entityId: note.id,
+        beforeData: { status: note.status },
+        afterData: { status: "delivered", stockExits: note.items.filter((i) => i.productId).length }
+      });
+
+      return record;
+    });
+
+    res.json({ data: updated });
   })
 );

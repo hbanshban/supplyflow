@@ -23,7 +23,10 @@ export function normalizeQuotationItems(items: QuotationItemInput[] = []) {
   let taxAmount = 0;
   let totalAmount = 0;
 
-  const normalized = items.map((item, index) => {
+  // Defensive: a malformed payload could send a non-array here. Never crash
+  // (that would surface as a 500); treat unusable input as no items.
+  const list = Array.isArray(items) ? items : [];
+  const normalized = list.map((item, index) => {
     const quantity = toNumber(item.quantity, 1);
     const unitPrice = toNumber(item.unitPrice);
     const lineDiscount = toNumber(item.discountAmount);

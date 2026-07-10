@@ -2,6 +2,13 @@
 
 This branch implements the classic ERP-light path in parallel with CAI validation.
 
+> **Update 2026-07-10 (`feat/matos-demo-polish`):** the full classic flow was
+> re-validated end-to-end against a real local DB (login → devis → send → accept →
+> convert-to-invoice → BL, stock summary), fixed 10 merge-introduced TS build
+> errors and a real 500→400 validation bug, and added regression tests
+> (45 tests green). CAI stays hidden/OFF. See
+> [demo/MATOS_IMPLEMENTATION_PROGRESS_FR.md](demo/MATOS_IMPLEMENTATION_PROGRESS_FR.md).
+
 ## Implemented
 
 - Isolated branch/worktree: `feat/matos-classic-mvp`

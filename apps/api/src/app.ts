@@ -13,6 +13,7 @@ import { authRouter } from "./modules/auth/auth.routes.js";
 import { publicRouter } from "./modules/public/public.routes.js";
 import { deliveryNotesRouter } from "./modules/delivery-notes/delivery-notes.routes.js";
 import { invoicesRouter } from "./modules/invoices/invoices.routes.js";
+import { inquiriesRouter, publicInquiriesRouter } from "./modules/inquiries/inquiries.routes.js";
 import { quotationsRouter } from "./modules/quotations/quotations.routes.js";
 import { stockMovementsRouter } from "./modules/stock/stock-movements.routes.js";
 import { tenantsRouter } from "./modules/tenants/tenants.routes.js";
@@ -39,6 +40,8 @@ export function createApp() {
   const api = express.Router();
 
   api.use("/public", publicRouter);
+  api.use("/public/inquiries", publicInquiriesRouter);
+  api.use("/inquiries", inquiriesRouter);
   api.use("/ai/sales-assistant", aiSalesAssistantRouter);
   // Service-level gate runs before any CAI tool route.
   api.use("/cai", caiToolsAuth, caiToolsRouter);
