@@ -3,6 +3,7 @@ export * from "./format";
 export * from "./permissions";
 export * from "./company-config.schema";
 export * from "./cai-tools";
+export * from "./cai-vocabulary";
 export * from "./mock/catalog";
 export * from "./mock/partners";
 export * from "./mock/documents";

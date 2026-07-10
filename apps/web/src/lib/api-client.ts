@@ -271,14 +271,19 @@ export interface CaiAssistantResult {
   data?: CaiAssistantData;
 }
 
-/** Calls the deterministic assistant. Never sends anything; returns a draft only. */
+/**
+ * Calls the deterministic assistant through the SAME-ORIGIN admin proxy
+ * (`/api/admin/assistant/draft-quotation`), never the CAI API directly.
+ * The CAI service token stays on the server and never reaches this bundle.
+ * Never sends anything to a customer; returns a draft only.
+ */
 export async function caiDraftQuotationFromText(text: string): Promise<CaiAssistantResult> {
   try {
-    const response = await fetch(endpoint("/cai/sales-assistant/draft-quotation"), {
+    const response = await fetch("/api/admin/assistant/draft-quotation", {
       method: "POST",
       cache: "no-store",
-      headers: { "content-type": "application/json", "x-tenant-code": ACTIVE_TENANT_CODE },
-      body: JSON.stringify({ tenantCode: ACTIVE_TENANT_CODE, text })
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text })
     });
     const payload = (await response.json().catch(() => ({}))) as {
       data?: CaiAssistantData;

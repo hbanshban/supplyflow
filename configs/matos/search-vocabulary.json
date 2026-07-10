@@ -1,0 +1,41 @@
+{
+  "_comment": "Tenant DATA for the generic CAI parser. No code depends on these words. Loaded into company_settings.search_vocabulary via: npm run cai:load-vocabulary -- --tenant matos",
+  "locale": "fr",
+  "stopwords": [
+    "et", "ou", "pour", "le", "la", "les", "un", "une", "de", "du", "des", "au", "aux",
+    "avec", "sans", "dans", "sur", "client", "devis", "prepare", "prépare", "svp",
+    "merci", "bonjour", "besoin", "commande"
+  ],
+  "quantityUnits": ["x", "unite", "unites", "unité", "unités", "pc", "pcs", "piece", "pieces", "pièce", "pièces"],
+  "productTerms": [
+    { "term": "filtre", "synonyms": ["filtres", "filter", "filters"] },
+    { "term": "batterie", "synonyms": ["batteries", "battery"] },
+    { "term": "huile", "synonyms": ["huiles", "oil", "lubrifiant", "lubrifiants"] },
+    { "term": "graisse", "synonyms": ["graisses", "grease"] },
+    { "term": "pneu", "synonyms": ["pneus", "tyre", "tyres", "tire", "tires"] },
+    { "term": "plaquette", "synonyms": ["plaquettes", "brake pad", "pads"] },
+    { "term": "disque", "synonyms": ["disques", "disc", "discs"] },
+    { "term": "flexible", "synonyms": ["flexibles", "hose", "hoses"] },
+    { "term": "vanne", "synonyms": ["vannes", "valve", "valves"] },
+    { "term": "alternateur", "synonyms": ["alternateurs", "alternator"] }
+  ],
+  "compatibilityTerms": [
+    "hilux",
+    "land cruiser",
+    "hiace",
+    "caterpillar",
+    "cat 320",
+    "komatsu",
+    "renault",
+    "mercedes",
+    "man",
+    "volvo"
+  ],
+  "specificationTerms": [
+    { "pattern": "\\d+\\s?v\\b", "label": "tension" },
+    { "pattern": "\\d+\\s?ah\\b", "label": "capacité" },
+    { "pattern": "\\d+w\\d+", "label": "viscosité" },
+    { "pattern": "\\b\\d+\\s?(?:l|litres?)\\b", "label": "volume" },
+    { "pattern": "\\b\\d+(?:[.,]\\d+)?\\s?(?:mm|cm|pouces?)\\b", "label": "dimension" }
+  ]
+}

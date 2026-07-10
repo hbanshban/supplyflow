@@ -15,7 +15,8 @@
     "prisma:migrate": "node scripts/run-prisma.mjs migrate dev",
     "seed:dev": "tsx prisma/seed.ts",
     "seed:dry-run": "tsx prisma/seed.ts --dry-run",
-    "tenant:bootstrap": "tsx scripts/bootstrap-tenant.ts"
+    "tenant:bootstrap": "tsx scripts/bootstrap-tenant.ts",
+    "cai:load-vocabulary": "node scripts/load-vocabulary.mjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

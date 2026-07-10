@@ -18,6 +18,9 @@ import type {
   CreateQuotationDraftInput,
   CreateQuotationDraftOutput,
   CustomerCandidate,
+  DetectedCompatibilityTerm,
+  DetectedProductTerm,
+  DetectedSpecificationTerm,
   FindCustomerInput,
   FindCustomerOutput,
   ProductMatch,
@@ -28,6 +31,7 @@ import type {
 } from "@supplyflow/shared";
 import { writeAudit } from "../audit/audit.service.js";
 import { normalizeQuotationItems } from "../quotations/quotation-totals.js";
+import { loadVocabulary, type ResolvedVocabulary } from "./cai-vocabulary.service.js";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -68,9 +72,9 @@ const STOPWORDS: ReadonlySet<string> = new Set([
 ]);
 
 /** Split on non-alphanumerics (keeps "12v" intact); drop stopwords unless that empties the list. */
-function tokenize(query: string): string[] {
+function tokenize(query: string, stopwords: ReadonlySet<string> = STOPWORDS): string[] {
   const raw = query.toLowerCase().split(/[^a-z0-9à-ÿ]+/).filter(Boolean);
-  const filtered = raw.filter((t) => !STOPWORDS.has(t));
+  const filtered = raw.filter((t) => !stopwords.has(t));
   return filtered.length ? filtered : raw;
 }
 
@@ -114,10 +118,11 @@ export async function searchProducts(
   db: Db,
   tenantId: string,
   input: SearchProductsInput,
+  stopwords: ReadonlySet<string> = STOPWORDS,
 ): Promise<SearchProductsOutput> {
   const query = (input.query ?? "").trim();
   const limit = Math.min(Math.max(input.limit ?? 10, 1), 50);
-  const terms = tokenize(query);
+  const terms = tokenize(query, stopwords);
 
   const products = await db.product.findMany({
     where: {
@@ -365,79 +370,126 @@ export async function createQuotationDraft(
 // 5. summarizeInquiry (deterministic parse; read-only)
 // ---------------------------------------------------------------------------
 
-/**
- * An explicit quantity only: "3 x", "3 unités", "2 pcs". A bare number glued to a
- * letter (e.g. "12V", "180Ah") is a spec, NOT a quantity — it must never be read as one.
- */
-const EXPLICIT_QTY_RE = /\b(\d+)\s*(?:x|unit[ée]s?|pcs?|pi[eè]ces?)\b/i;
 /** A number immediately preceding the product word, e.g. "2 filtres". */
 const LEADING_QTY_RE = /(\d+)\s*$/;
 // Prefer an explicit "client <Nom>" mention; capture 1–2 name words, stop at punctuation.
 const CUSTOMER_RE =
   /\bclients?\s+(?:le\s+|la\s+|du\s+|de\s+)?([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'\-]+(?:\s+[A-ZÀ-Ÿ][A-Za-zÀ-ÿ'\-]+)?)/i;
-// Common spare-parts keywords → search seeds (deterministic, not exhaustive).
-const KEYWORD_SEEDS = [
-  "filtre",
-  "batterie",
-  "huile",
-  "pneu",
-  "plaquette",
-  "disque",
-  "flexible",
-  "vanne",
-  "alternateur",
-  "graisse",
-];
 
+/** Word tokens with their offsets, so quantities/qualifiers can be read positionally. */
+function tokensWithOffsets(lower: string): Array<{ t: string; start: number; end: number }> {
+  const re = /[a-z0-9à-ÿ]+/g;
+  const out: Array<{ t: string; start: number; end: number }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(lower))) out.push({ t: m[0], start: m.index, end: m.index + m[0].length });
+  return out;
+}
+
+/**
+ * Deterministic, tenant-neutral inquiry parser.
+ *
+ * All domain knowledge (which words name products, which describe compatibility,
+ * which are specifications) comes from the tenant's vocabulary — never from code.
+ * See cai-vocabulary.service.ts and docs/CAI_SEARCH_VOCABULARY.md.
+ */
 export async function summarizeInquiry(
   db: Db,
   tenantId: string,
   input: SummarizeInquiryInput,
+  vocabOverride?: ResolvedVocabulary,
 ): Promise<SummarizeInquiryOutput> {
+  const vocab = vocabOverride ?? (await loadVocabulary(db, tenantId));
   const text = (input.freeText ?? "").trim();
   const lower = text.toLowerCase();
+  const tokens = tokensWithOffsets(lower);
 
   const customerMatch = CUSTOMER_RE.exec(text);
   const detectedCustomerName = customerMatch ? customerMatch[1].trim().replace(/\s+/g, " ") : null;
 
-  // Find keyword seeds present in the text, then try to match a real product.
-  const detectedProducts = [];
-  const seenProductIds = new Set<string>();
-  /** Terms where the catalog matched only some tokens (e.g. "hilux" not in catalog). */
-  const partialMatches: string[] = [];
-  for (const seed of KEYWORD_SEEDS) {
-    const idx = lower.indexOf(seed);
-    if (idx < 0) continue;
-
-    // Build "<seed> <up to 2 qualifier tokens>", stopping at a stopword or another
-    // seed. Prevents "filtre" from swallowing "et batterie 12v".
-    const after = lower.slice(idx + seed.length);
-    const qualifiers: string[] = [];
-    for (const token of after.split(/[^a-z0-9à-ÿ]+/).filter(Boolean)) {
-      if (STOPWORDS.has(token) || KEYWORD_SEEDS.includes(token)) break;
-      qualifiers.push(token);
-      if (qualifiers.length >= 2) break;
+  // ── Specifications (e.g. "12v"). Recorded, never read as a quantity. ────────
+  const detectedSpecifications: DetectedSpecificationTerm[] = [];
+  const specTokens = new Set<string>();
+  for (const spec of vocab.specificationTerms) {
+    let re: RegExp;
+    try {
+      re = new RegExp(spec.pattern, "gi");
+    } catch {
+      continue; // ignore an invalid tenant-supplied pattern rather than crash
     }
-    const term = [seed, ...qualifiers].join(" ");
+    for (const m of lower.matchAll(re)) {
+      const term = m[0].trim();
+      if (!term || specTokens.has(term)) continue;
+      specTokens.add(term);
+      detectedSpecifications.push({ term, label: spec.label });
+    }
+  }
 
-    const found = await searchProducts(db, tenantId, {
-      tenantCode: input.tenantCode,
-      query: term,
-      limit: 1,
-    });
+  // ── Compatibility terms (e.g. "hilux"). Never treated as product names. ─────
+  const detectedCompatibility: DetectedCompatibilityTerm[] = [];
+  const compatibilityTokens = new Set<string>();
+  for (const compat of vocab.compatibilityTerms) {
+    if (!lower.includes(compat)) continue;
+    detectedCompatibility.push({ term: compat, resolved: false });
+    for (const part of compat.split(/\s+/)) compatibilityTokens.add(part);
+  }
+
+  const isQuantityUnit = (token: string) => vocab.quantityUnits.includes(token);
+
+  // ── Product terms, driven by the tenant vocabulary ──────────────────────────
+  const detectedProducts: DetectedProductTerm[] = [];
+  const seenProductIds = new Set<string>();
+  const partialMatches: string[] = [];
+  const ambiguousTerms: string[] = [];
+  const seenSeeds = new Set<string>();
+
+  for (let i = 0; i < tokens.length; i++) {
+    const canonical = vocab.productTermIndex.get(tokens[i].t);
+    if (!canonical || seenSeeds.has(canonical)) continue;
+    seenSeeds.add(canonical);
+
+    // Qualifiers: up to 2 following tokens. Stop at a stopword, another product
+    // term, or a compatibility term (a vehicle model is not a product descriptor).
+    const qualifiers: string[] = [];
+    for (let j = i + 1; j < tokens.length && qualifiers.length < 2; j++) {
+      const t = tokens[j].t;
+      if (vocab.stopwords.has(t) || vocab.productTermIndex.has(t) || compatibilityTokens.has(t)) break;
+      if (isQuantityUnit(t)) break;
+      // A bare number is a quantity, and a single letter is noise — neither describes the product.
+      if (/^\d+$/.test(t) || t.length < 2) continue;
+      qualifiers.push(t);
+    }
+    const term = [canonical, ...qualifiers].join(" ");
+
+    const found = await searchProducts(
+      db,
+      tenantId,
+      { tenantCode: input.tenantCode, query: term, limit: 3 },
+      vocab.stopwords,
+    );
     const top = found.matches[0];
-    if (top && seenProductIds.has(top.productId)) continue; // don't propose the same product twice
+    if (top && seenProductIds.has(top.productId)) continue;
     if (top) {
       seenProductIds.add(top.productId);
-      // Not every token matched (e.g. a vehicle model absent from the catalog).
       if (top.confidence < 1) partialMatches.push(`« ${term} » → ${top.name}`);
+      // Several products tie for the best score: the operator must pick.
+      if (found.matches[1] && found.matches[1].confidence === top.confidence) {
+        ambiguousTerms.push(
+          `« ${term} » : ${found.matches.filter((m) => m.confidence === top.confidence).map((m) => m.reference).join(", ")}`,
+        );
+      }
     }
 
-    // Quantity: explicit unit ("3 x", "2 unités") or a number right before the seed
-    // ("2 filtres"). Never a spec like "12V" / "180Ah".
-    const explicit = EXPLICIT_QTY_RE.exec(term);
-    const leading = LEADING_QTY_RE.exec(lower.slice(0, idx));
-    const quantity = explicit ? Number(explicit[1]) : leading ? Number(leading[1]) : null;
+    // Quantity: an explicit unit right after the term ("3 x"), or a number right
+    // before the term ("2 filtres"). A spec like "12V" is never a quantity.
+    let quantity: number | null = null;
+    const before = LEADING_QTY_RE.exec(lower.slice(0, tokens[i].start));
+    if (before) quantity = Number(before[1]);
+    for (let j = i + 1; j < Math.min(i + 4, tokens.length); j++) {
+      if (isQuantityUnit(tokens[j].t) && /^\d+$/.test(tokens[j - 1]?.t ?? "")) {
+        quantity = Number(tokens[j - 1].t);
+        break;
+      }
+    }
 
     detectedProducts.push({
       term,
@@ -445,9 +497,11 @@ export async function summarizeInquiry(
       name: top?.name ?? null,
       matched: Boolean(top),
       quantity,
+      confidence: top?.confidence,
     });
   }
 
+  // ── Uncertainty, stated explicitly ─────────────────────────────────────────
   const missingInformation: string[] = [];
   if (!detectedCustomerName) missingInformation.push("Nom du client non détecté.");
   if (detectedProducts.length === 0) {
@@ -460,20 +514,39 @@ export async function summarizeInquiry(
     missingInformation.push("Certains articles ne correspondent à aucun produit du catalogue.");
   }
   if (partialMatches.length) {
+    missingInformation.push(`Correspondance partielle à vérifier: ${partialMatches.join(" ; ")}.`);
+  }
+  if (ambiguousTerms.length) {
     missingInformation.push(
-      `Correspondance partielle à vérifier: ${partialMatches.join(" ; ")}.`,
+      `Plusieurs produits correspondent — préciser la référence: ${ambiguousTerms.join(" ; ")}.`,
+    );
+  }
+  for (const spec of detectedSpecifications) {
+    missingInformation.push(`Spécification détectée : ${spec.term} (${spec.label}).`);
+  }
+  for (const compat of detectedCompatibility) {
+    missingInformation.push(`Terme de compatibilité détecté : ${compat.term}.`);
+  }
+  if (detectedCompatibility.length) {
+    missingInformation.push(
+      "Référence produit exactement compatible manquante — la compatibilité doit être confirmée par un humain avant envoi.",
     );
   }
 
   const recommendedNextAction = detectedProducts.some((p) => p.matched)
-    ? "Préparer un brouillon de devis (validation humaine requise)."
+    ? detectedCompatibility.length
+      ? "Préparer un brouillon de devis, puis confirmer la compatibilité avant envoi (validation humaine requise)."
+      : "Préparer un brouillon de devis (validation humaine requise)."
     : "Demander des précisions au client avant tout devis.";
 
   return {
     normalizedRequest: text.replace(/\s+/g, " "),
     detectedProducts,
     detectedCustomerName,
+    detectedCompatibility,
+    detectedSpecifications,
     missingInformation,
     recommendedNextAction,
+    requiresCompatibilityConfirmation: detectedCompatibility.length > 0,
   };
 }

@@ -53,10 +53,15 @@ all three are fixed and covered by regression tests.
   `requestedByUserId` to a real authenticated admin session so RBAC still applies to
   the human who approves the draft.
 
-> ⚠️ **Known gap (confirmed in local validation):** `/api/v1/cai/*` currently has no
-> service-to-service authentication. Anything that can reach the API and knows the
-> `tenantCode` can call the tools. This is acceptable for a local, flag-gated demo and
-> **must be closed before the API is exposed on any network.**
+> ✅ **Gap closed (Phase A.1).** `/api/v1/cai/*` now sits behind a service gate:
+> `CAI_TOOLS_ENABLED` (master switch, default **off**), a required
+> `Authorization: Bearer` service token (timing-safe compare, never logged), and a
+> local-demo bypass that is **ignored when `NODE_ENV=production`**. The admin UI never
+> holds the token — the browser calls a same-origin Next.js proxy which attaches it
+> server-side. See [CAI_TOOLS_AUTH.md](./CAI_TOOLS_AUTH.md).
+>
+> Still open: no rate limiting; and a valid token proves *"a trusted service"*, not
+> *"a person"*. Mapping `requestedByUserId` to an authenticated admin session is Phase B.
 
 ## 4. Tool interface
 
