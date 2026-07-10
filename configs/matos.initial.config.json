@@ -22,13 +22,20 @@
   ],
   "localization": {
     "defaultLocale": "fr-MR",
-    "enabledLocales": ["fr-MR", "fr", "ar"],
+    "enabledLocales": [
+      "fr-MR",
+      "fr",
+      "ar"
+    ],
     "timezone": "Africa/Nouakchott",
     "currency": "MRU"
   },
   "contact": {
     "email": "contact@matosets.com",
-    "phones": ["+222 36 30 21 10", "+222 33 43 43 00"],
+    "phones": [
+      "+222 36 30 21 10",
+      "+222 33 43 43 00"
+    ],
     "whatsapp": "+222 36 30 21 10",
     "website": "https://matosets.com",
     "addressLine1": "Tevragh Zeina Ilot ZRF 0097",
@@ -57,7 +64,12 @@
   "seo": {
     "title": "MATOS - Pieces de rechange et fournitures industrielles",
     "description": "Pieces automobiles, fournitures industrielles, devis, stock et location d'engins pour MATOS.",
-    "keywords": ["pieces de rechange", "fournitures industrielles", "MATOS", "Nouakchott"],
+    "keywords": [
+      "pieces de rechange",
+      "fournitures industrielles",
+      "MATOS",
+      "Nouakchott"
+    ],
     "canonicalUrl": "https://matosets.com"
   },
   "documentSequences": [
@@ -98,37 +110,161 @@
     }
   ],
   "permissions": [
-    { "code": "tenants.read", "module": "tenants", "action": "read" },
-    { "code": "tenants.write", "module": "tenants", "action": "write" },
-    { "code": "settings.read", "module": "settings", "action": "read" },
-    { "code": "settings.manage", "module": "settings", "action": "manage" },
-    { "code": "users.read", "module": "users", "action": "read" },
-    { "code": "users.write", "module": "users", "action": "write" },
-    { "code": "roles.read", "module": "roles", "action": "read" },
-    { "code": "roles.write", "module": "roles", "action": "write" },
-    { "code": "customers.read", "module": "customers", "action": "read" },
-    { "code": "customers.write", "module": "customers", "action": "write" },
-    { "code": "suppliers.read", "module": "suppliers", "action": "read" },
-    { "code": "suppliers.write", "module": "suppliers", "action": "write" },
-    { "code": "products.read", "module": "products", "action": "read" },
-    { "code": "products.write", "module": "products", "action": "write" },
-    { "code": "stock.read", "module": "stock", "action": "read" },
-    { "code": "stock.manage", "module": "stock", "action": "manage" },
-    { "code": "stock.adjust", "module": "stock", "action": "adjust" },
-    { "code": "quotations.read", "module": "quotations", "action": "read" },
-    { "code": "quotations.write", "module": "quotations", "action": "write" },
-    { "code": "quotations.send", "module": "quotations", "action": "send" },
-    { "code": "invoices.read", "module": "invoices", "action": "read" },
-    { "code": "invoices.write", "module": "invoices", "action": "write" },
-    { "code": "delivery_notes.read", "module": "delivery_notes", "action": "read" },
-    { "code": "delivery_notes.write", "module": "delivery_notes", "action": "write" },
-    { "code": "purchase_orders.read", "module": "purchase_orders", "action": "read" },
-    { "code": "purchase_orders.write", "module": "purchase_orders", "action": "write" },
-    { "code": "rentals.read", "module": "rentals", "action": "read" },
-    { "code": "rentals.manage", "module": "rentals", "action": "manage" },
-    { "code": "attachments.read", "module": "attachments", "action": "read" },
-    { "code": "attachments.write", "module": "attachments", "action": "write" },
-    { "code": "audit.read", "module": "audit", "action": "read" }
+    {
+      "code": "tenants.read",
+      "module": "tenants",
+      "action": "read"
+    },
+    {
+      "code": "tenants.write",
+      "module": "tenants",
+      "action": "write"
+    },
+    {
+      "code": "settings.read",
+      "module": "settings",
+      "action": "read"
+    },
+    {
+      "code": "settings.manage",
+      "module": "settings",
+      "action": "manage"
+    },
+    {
+      "code": "users.read",
+      "module": "users",
+      "action": "read"
+    },
+    {
+      "code": "users.write",
+      "module": "users",
+      "action": "write"
+    },
+    {
+      "code": "roles.read",
+      "module": "roles",
+      "action": "read"
+    },
+    {
+      "code": "roles.write",
+      "module": "roles",
+      "action": "write"
+    },
+    {
+      "code": "customers.read",
+      "module": "customers",
+      "action": "read"
+    },
+    {
+      "code": "customers.write",
+      "module": "customers",
+      "action": "write"
+    },
+    {
+      "code": "suppliers.read",
+      "module": "suppliers",
+      "action": "read"
+    },
+    {
+      "code": "suppliers.write",
+      "module": "suppliers",
+      "action": "write"
+    },
+    {
+      "code": "products.read",
+      "module": "products",
+      "action": "read"
+    },
+    {
+      "code": "products.write",
+      "module": "products",
+      "action": "write"
+    },
+    {
+      "code": "stock.read",
+      "module": "stock",
+      "action": "read"
+    },
+    {
+      "code": "stock.manage",
+      "module": "stock",
+      "action": "manage"
+    },
+    {
+      "code": "stock.adjust",
+      "module": "stock",
+      "action": "adjust"
+    },
+    {
+      "code": "quotations.read",
+      "module": "quotations",
+      "action": "read"
+    },
+    {
+      "code": "quotations.write",
+      "module": "quotations",
+      "action": "write"
+    },
+    {
+      "code": "quotations.send",
+      "module": "quotations",
+      "action": "send"
+    },
+    {
+      "code": "invoices.read",
+      "module": "invoices",
+      "action": "read"
+    },
+    {
+      "code": "invoices.write",
+      "module": "invoices",
+      "action": "write"
+    },
+    {
+      "code": "delivery_notes.read",
+      "module": "delivery_notes",
+      "action": "read"
+    },
+    {
+      "code": "delivery_notes.write",
+      "module": "delivery_notes",
+      "action": "write"
+    },
+    {
+      "code": "purchase_orders.read",
+      "module": "purchase_orders",
+      "action": "read"
+    },
+    {
+      "code": "purchase_orders.write",
+      "module": "purchase_orders",
+      "action": "write"
+    },
+    {
+      "code": "rentals.read",
+      "module": "rentals",
+      "action": "read"
+    },
+    {
+      "code": "rentals.manage",
+      "module": "rentals",
+      "action": "manage"
+    },
+    {
+      "code": "attachments.read",
+      "module": "attachments",
+      "action": "read"
+    },
+    {
+      "code": "attachments.write",
+      "module": "attachments",
+      "action": "write"
+    },
+    {
+      "code": "audit.read",
+      "module": "audit",
+      "action": "read"
+    }
   ],
   "roles": [
     {
@@ -264,6 +400,7 @@
     "featureFlags": {
       "aiSalesAssistant": false
     },
+    "showAiAssistantInAdmin": false,
     "publicServices": [
       {
         "code": "products",
@@ -291,8 +428,14 @@
       }
     ],
     "tagline": "Pièces de rechange, fournitures industrielles et location d'engins",
-    "currencyLegacyDisplay": { "code": "MRO", "factor": 10 },
-    "plannedLocales": ["en", "ar"],
+    "currencyLegacyDisplay": {
+      "code": "MRO",
+      "factor": 10
+    },
+    "plannedLocales": [
+      "en",
+      "ar"
+    ],
     "social": {
       "whatsapp": "https://wa.me/22236302110",
       "facebook": "",

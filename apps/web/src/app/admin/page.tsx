@@ -12,6 +12,7 @@ import {
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { showAiAssistantInAdmin } from "@/config/features";
 
 export default function AdminDashboard() {
   const devis = mockDocuments.filter((d) => d.type === "devis");
@@ -34,25 +35,31 @@ export default function AdminDashboard() {
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
-        <section className="rounded-xl border border-gray-200 bg-white">
-          <header className="flex items-center justify-between border-b border-gray-200 px-5 py-3">
-            <h2 className="font-semibold">Assistant IA commercial</h2>
-            <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600">Désactivé</span>
-          </header>
-          <div className="px-5 py-4">
-            <div className="flex items-start gap-3">
-              <span className="rounded-lg bg-red-50 p-2 text-primary">
-                <Bot className="h-5 w-5" aria-hidden />
-              </span>
-              <div>
-                <p className="font-medium">Demande client → suggestion de devis</p>
-                <p className="mt-1 text-sm leading-relaxed text-gray-600">
-                  Le backend expose un endpoint local protégé par feature flag. En mode développement activé, il renvoie une proposition déterministe sans appel IA externe.
-                </p>
+        {/* Optional add-on. Hidden by default so the classic application is what a client sees. */}
+        {showAiAssistantInAdmin && (
+          <section className="rounded-xl border border-gray-200 bg-white">
+            <header className="flex items-center justify-between border-b border-gray-200 px-5 py-3">
+              <h2 className="font-semibold">Assistant IA commercial</h2>
+              <Link href="/admin/assistant-ia" className="text-sm font-medium text-primary hover:underline">
+                Ouvrir
+              </Link>
+            </header>
+            <div className="px-5 py-4">
+              <div className="flex items-start gap-3">
+                <span className="rounded-lg bg-red-50 p-2 text-primary">
+                  <Bot className="h-5 w-5" aria-hidden />
+                </span>
+                <div>
+                  <p className="font-medium">Demande client → brouillon de devis</p>
+                  <p className="mt-1 text-sm leading-relaxed text-gray-600">
+                    Traitement local déterministe, sans appel IA externe. L&apos;assistant prépare
+                    uniquement un brouillon : la validation humaine reste obligatoire.
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
 
         {/* Recent documents */}
         <section className="rounded-xl border border-gray-200 bg-white">

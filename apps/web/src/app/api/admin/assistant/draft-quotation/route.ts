@@ -8,7 +8,12 @@
  *
  * This route only forwards a draft-quotation request. It cannot issue invoices,
  * move stock, or send anything — those paths do not exist on the CAI surface.
+ *
+ * The AI assistant is an optional add-on: when it is hidden (the default), this
+ * route does not exist either (404), matching `/admin/assistant-ia`.
  */
+import { showAiAssistantInAdmin } from "@/config/features";
+
 export const dynamic = "force-dynamic";
 
 /**
@@ -23,6 +28,11 @@ const API_BASE =
 const TENANT_CODE = process.env.NEXT_PUBLIC_TENANT_CODE ?? "matos";
 
 export async function POST(request: Request) {
+  // Optional add-on disabled: behave as if the endpoint did not exist.
+  if (!showAiAssistantInAdmin) {
+    return new Response("Not Found", { status: 404 });
+  }
+
   let text = "";
   try {
     const body = (await request.json()) as { text?: unknown };
