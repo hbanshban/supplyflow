@@ -2,15 +2,36 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import { Menu, X, ExternalLink } from "lucide-react";
-import { mockCurrentUser, ROLE_LABELS } from "@supplyflow/shared";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { LogOut, Menu, X, ExternalLink } from "lucide-react";
 import { branding } from "@/config/branding";
+import { clearAdminSession, getAdminSession, type AdminSession } from "@/lib/auth-client";
 import { ADMIN_NAV } from "./nav";
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [session, setSession] = useState<AdminSession | undefined>();
+
+  useEffect(() => {
+    if (pathname === "/admin/login") {
+      return;
+    }
+
+    const current = getAdminSession();
+    if (!current?.token) {
+      router.replace("/admin/login");
+      return;
+    }
+
+    setSession(current);
+  }, [pathname, router]);
+
+  if (pathname === "/admin/login") {
+    return <>{children}</>;
+  }
 
   const sidebar = (
     <nav className="flex h-full flex-col overflow-y-auto" aria-label="Navigation admin">
@@ -80,12 +101,23 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="flex items-center gap-3">
             <div className="text-right leading-tight">
-              <p className="text-sm font-semibold">{mockCurrentUser.name}</p>
-              <p className="text-xs text-gray-500">{ROLE_LABELS[mockCurrentUser.role]}</p>
+              <p className="text-sm font-semibold">{session?.user.fullName ?? "Connexion..."}</p>
+              <p className="text-xs text-gray-500">{session?.roles.map((role) => role.name).join(", ") ?? "Session locale"}</p>
             </div>
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">
-              {mockCurrentUser.name.slice(0, 1)}
+              {(session?.user.fullName ?? "S").slice(0, 1)}
             </span>
+            <button
+              onClick={() => {
+                clearAdminSession();
+                router.replace("/admin/login");
+              }}
+              className="rounded p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+              aria-label="Déconnexion"
+              title="Déconnexion"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
           </div>
         </header>
         <main className="p-4 sm:p-6">{children}</main>

@@ -8,6 +8,52 @@ import { requireTenantId } from "../../utils/tenant.js";
 
 export const stockMovementsRouter = Router();
 
+function signedQuantity(movementType: string, quantity: unknown) {
+  const value = Number(quantity ?? 0);
+  if (["sale_out", "transfer_out", "reservation"].includes(movementType)) {
+    return -value;
+  }
+  return value;
+}
+
+stockMovementsRouter.get(
+  "/summary",
+  requirePermission("stock.read"),
+  asyncHandler(async (req, res) => {
+    const tenantId = requireTenantId(req);
+    const products = await prisma.product.findMany({
+      where: { tenantId, deletedAt: null },
+      include: {
+        category: true,
+        stockMovements: {
+          where: { status: "posted" },
+          include: { location: true }
+        }
+      },
+      orderBy: { name: "asc" }
+    });
+
+    const data = products.map((product) => {
+      const availableQuantity = product.stockMovements.reduce(
+        (sum, movement) => sum + signedQuantity(movement.movementType, movement.quantity),
+        0
+      );
+
+      return {
+        productId: product.id,
+        sku: product.sku,
+        name: product.name,
+        categoryName: product.category?.name ?? null,
+        availableQuantity,
+        reorderPoint: Number(product.reorderPoint),
+        lowStock: availableQuantity <= Number(product.reorderPoint)
+      };
+    });
+
+    res.json({ data });
+  })
+);
+
 stockMovementsRouter.get(
   "/",
   requirePermission("stock.read"),

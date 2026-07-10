@@ -1,4 +1,5 @@
-import type { Category, Customer, Product, TradeDocument } from "@supplyflow/shared";
+import type { Category, Customer, Product, StockMovement, Supplier, TradeDocument } from "@supplyflow/shared";
+import { authHeaders } from "./auth-client";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4000/api/v1";
 export const ACTIVE_TENANT_CODE = process.env.NEXT_PUBLIC_TENANT_CODE ?? "matos";
@@ -116,6 +117,60 @@ type ApiQuotation = {
   items: ApiQuotationItem[];
 };
 
+type ApiSupplier = {
+  id: string;
+  supplierCode?: string | null;
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+  address?: unknown;
+};
+
+type ApiStockMovement = {
+  id: string;
+  occurredAt: string;
+  movementType: string;
+  quantity: string | number;
+  notes?: string | null;
+  sourceType?: string | null;
+  product?: {
+    sku?: string | null;
+    name?: string | null;
+  } | null;
+};
+
+export type StockSummaryRow = {
+  productId: string;
+  sku: string;
+  name: string;
+  categoryName?: string | null;
+  availableQuantity: number;
+  reorderPoint: number;
+  lowStock: boolean;
+};
+
+type ApiInvoice = ApiQuotation & {
+  invoiceNumber?: string | null;
+  paidAmount?: string | number;
+};
+
+type ApiDeliveryNote = {
+  id: string;
+  deliveryNumber?: string | null;
+  deliveryDate?: string | null;
+  createdAt: string;
+  customerId?: string | null;
+  customer?: ApiCustomer | null;
+  invoice?: { invoiceNumber?: string | null } | null;
+  status: string;
+  items: Array<{
+    id: string;
+    description: string;
+    quantity: string | number;
+    product?: { sku?: string | null } | null;
+  }>;
+};
+
 function endpoint(path: string) {
   const separator = path.includes("?") ? "&" : "?";
   return `${API_BASE_URL}${path}${separator}tenant=${encodeURIComponent(ACTIVE_TENANT_CODE)}`;
@@ -126,7 +181,8 @@ async function getJson<T>(path: string): Promise<T | undefined> {
     const response = await fetch(endpoint(path), {
       cache: "no-store",
       headers: {
-        "x-tenant-code": ACTIVE_TENANT_CODE
+        "x-tenant-code": ACTIVE_TENANT_CODE,
+        ...authHeaders()
       }
     });
 
@@ -139,6 +195,28 @@ async function getJson<T>(path: string): Promise<T | undefined> {
   } catch {
     return undefined;
   }
+}
+
+async function sendJson<T>(path: string, method: "POST" | "PATCH", body: unknown): Promise<T> {
+  const response = await fetch(endpoint(path), {
+    method,
+    cache: "no-store",
+    headers: {
+      "content-type": "application/json",
+      "x-tenant-code": ACTIVE_TENANT_CODE,
+      ...authHeaders()
+    },
+    body: JSON.stringify(body)
+  });
+  const payload = (await response.json().catch(() => ({}))) as ApiEnvelope<T> & {
+    error?: { message?: string };
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.error?.message ?? `API error ${response.status}`);
+  }
+
+  return payload.data;
 }
 
 function asObject(value: unknown): Record<string, unknown> {
@@ -253,6 +331,29 @@ export async function listProducts(): Promise<Product[] | undefined> {
   });
 }
 
+export async function createProduct(input: {
+  sku: string;
+  name: string;
+  categoryId?: string;
+  description?: string;
+  unitOfMeasure?: string;
+  salePrice?: number;
+  costPrice?: number;
+  reorderPoint?: number;
+}) {
+  return sendJson<ApiProduct>("/products", "POST", {
+    ...input,
+    unitOfMeasure: input.unitOfMeasure || "piece",
+    salePrice: input.salePrice ?? 0,
+    costPrice: input.costPrice ?? 0,
+    reorderPoint: input.reorderPoint ?? 0,
+    metadata: {
+      priceVisibility: (input.salePrice ?? 0) > 0 ? "public" : "sur_demande",
+      demoStockQty: 0
+    }
+  });
+}
+
 export async function listCustomers(): Promise<Customer[] | undefined> {
   const rows = await getJson<ApiCustomer[]>("/customers");
   return rows?.map((customer) => ({
@@ -267,6 +368,79 @@ export async function listCustomers(): Promise<Customer[] | undefined> {
     assignedTo: undefined,
     outstandingMru: 0
   }));
+}
+
+export async function createCustomer(input: {
+  name: string;
+  phone?: string;
+  email?: string;
+  taxIdentifier?: string;
+  city?: string;
+}) {
+  return sendJson<ApiCustomer>("/customers", "POST", {
+    type: "company",
+    name: input.name,
+    phone: input.phone,
+    email: input.email,
+    taxIdentifier: input.taxIdentifier,
+    billingAddress: input.city ? { city: input.city, country: "Mauritanie" } : undefined,
+    shippingAddress: input.city ? { city: input.city, country: "Mauritanie" } : undefined
+  });
+}
+
+function countryFromAddress(value: unknown) {
+  const address = asObject(value);
+  const country = address.country;
+  return typeof country === "string" && country.trim() ? country : "";
+}
+
+export async function listSuppliers(): Promise<Supplier[] | undefined> {
+  const rows = await getJson<ApiSupplier[]>("/suppliers");
+  return rows?.map((supplier) => ({
+    id: supplier.id,
+    code: supplier.supplierCode ?? supplier.id.slice(0, 8),
+    name: supplier.name,
+    country: countryFromAddress(supplier.address),
+    contactName: "",
+    phone: supplier.phone ?? "",
+    email: supplier.email ?? undefined
+  }));
+}
+
+export async function createSupplier(input: {
+  name: string;
+  phone?: string;
+  email?: string;
+  country?: string;
+}) {
+  return sendJson<ApiSupplier>("/suppliers", "POST", {
+    name: input.name,
+    phone: input.phone,
+    email: input.email,
+    address: input.country ? { country: input.country } : undefined
+  });
+}
+
+export async function listStockSummary() {
+  return getJson<StockSummaryRow[]>("/stock-movements/summary");
+}
+
+export async function listStockMovements(): Promise<StockMovement[] | undefined> {
+  const rows = await getJson<ApiStockMovement[]>("/stock-movements");
+  return rows?.map((movement) => {
+    const quantity = asNumber(movement.quantity);
+    const outgoing = ["sale_out", "transfer_out", "reservation"].includes(movement.movementType);
+    return {
+      id: movement.id,
+      date: movement.occurredAt,
+      productSku: movement.product?.sku ?? "",
+      productName: movement.product?.name ?? "",
+      type: movement.movementType.includes("adjustment") ? "ajustement" : outgoing ? "sortie" : "entree",
+      qty: outgoing ? -quantity : quantity,
+      reason: movement.notes ?? movement.movementType,
+      ref: movement.sourceType ?? undefined
+    };
+  });
 }
 
 export async function listQuotations(): Promise<TradeDocument[] | undefined> {
@@ -290,4 +464,103 @@ export async function listQuotations(): Promise<TradeDocument[] | undefined> {
       unitPriceMru: asNumber(item.unitPrice)
     }))
   }));
+}
+
+function quotationToDocument(quotation: ApiQuotation): TradeDocument {
+  return {
+    id: quotation.id,
+    type: "devis",
+    number: quotation.quotationNumber ?? "Brouillon",
+    date: quotation.issueDate ?? quotation.createdAt,
+    partnerId: quotation.customerId ?? "",
+    partnerName: quotation.customer?.name ?? "Client a definir",
+    partnerNif: quotation.customer?.taxIdentifier ?? undefined,
+    partnerPhone: quotation.customer?.phone ?? undefined,
+    status: documentStatus(quotation.status),
+    validityDays: 30,
+    deliveryNote: "Disponible selon stock et confirmation commerciale",
+    notes: undefined,
+    lines: quotation.items.map((item, index) => ({
+      item: index + 1,
+      description: item.description,
+      reference: item.product?.sku ?? "",
+      qty: asNumber(item.quantity),
+      unitPriceMru: asNumber(item.unitPrice)
+    }))
+  };
+}
+
+function invoiceToDocument(invoice: ApiInvoice): TradeDocument {
+  return {
+    ...quotationToDocument(invoice),
+    type: "facture",
+    number: invoice.invoiceNumber ?? "Facture brouillon",
+    paidMru: asNumber(invoice.paidAmount)
+  };
+}
+
+function deliveryNoteToDocument(note: ApiDeliveryNote): TradeDocument {
+  return {
+    id: note.id,
+    type: "bon_livraison",
+    number: note.deliveryNumber ?? "BL brouillon",
+    date: note.deliveryDate ?? note.createdAt,
+    partnerId: note.customerId ?? "",
+    partnerName: note.customer?.name ?? "Client a definir",
+    partnerNif: note.customer?.taxIdentifier ?? undefined,
+    partnerPhone: note.customer?.phone ?? undefined,
+    status: note.status === "delivered" ? "livre" : "brouillon",
+    orderRef: note.invoice?.invoiceNumber ?? undefined,
+    lines: note.items.map((item, index) => ({
+      item: index + 1,
+      description: item.description,
+      reference: item.product?.sku ?? "",
+      qty: asNumber(item.quantity)
+    }))
+  };
+}
+
+export async function createQuotation(input: {
+  customerId?: string;
+  productId?: string;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  notes?: string;
+}) {
+  return sendJson<ApiQuotation>("/quotations", "POST", {
+    customerId: input.customerId || undefined,
+    notes: input.notes,
+    items: [
+      {
+        productId: input.productId || undefined,
+        description: input.description,
+        quantity: input.quantity,
+        unitPrice: input.unitPrice
+      }
+    ]
+  });
+}
+
+export async function getTradeDocument(id: string): Promise<TradeDocument | undefined> {
+  const quotation = await getJson<ApiQuotation>(`/quotations/${id}`);
+  if (quotation) return quotationToDocument(quotation);
+
+  const invoice = await getJson<ApiInvoice>(`/invoices/${id}`);
+  if (invoice) return invoiceToDocument(invoice);
+
+  const deliveryNote = await getJson<ApiDeliveryNote>(`/delivery-notes/${id}`);
+  if (deliveryNote) return deliveryNoteToDocument(deliveryNote);
+
+  return undefined;
+}
+
+export async function listInvoices(): Promise<TradeDocument[] | undefined> {
+  const rows = await getJson<ApiInvoice[]>("/invoices");
+  return rows?.map(invoiceToDocument);
+}
+
+export async function listDeliveryNotes(): Promise<TradeDocument[] | undefined> {
+  const rows = await getJson<ApiDeliveryNote[]>("/delivery-notes");
+  return rows?.map(deliveryNoteToDocument);
 }
