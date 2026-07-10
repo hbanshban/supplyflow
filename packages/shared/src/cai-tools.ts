@@ -218,14 +218,35 @@ export interface DetectedProductTerm {
   name: string | null;
   matched: boolean;
   quantity: number | null;
+  /** 0..1 — how much of the term the catalog actually matched. */
+  confidence?: number;
+}
+
+/** A word describing what a product FITS (vehicle/machine model, OEM ref). */
+export interface DetectedCompatibilityTerm {
+  term: string;
+  /** True only when the catalog can prove compatibility. No catalog does today. */
+  resolved: boolean;
+}
+
+/** A measurable specification found in the request, e.g. "12v". */
+export interface DetectedSpecificationTerm {
+  term: string;
+  label: string;
 }
 
 export interface SummarizeInquiryOutput {
   normalizedRequest: string;
   detectedProducts: DetectedProductTerm[];
   detectedCustomerName: string | null;
+  /** Compatibility terms ("hilux") — never treated as product names. */
+  detectedCompatibility: DetectedCompatibilityTerm[];
+  /** Specification terms ("12v") — never treated as quantities. */
+  detectedSpecifications: DetectedSpecificationTerm[];
   missingInformation: string[];
   recommendedNextAction: string;
+  /** True when a compatibility term was detected but could not be proven against the catalog. */
+  requiresCompatibilityConfirmation: boolean;
 }
 
 // ---------------------------------------------------------------------------

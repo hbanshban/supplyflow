@@ -6,6 +6,8 @@ declare global {
         tenantCode?: string;
         userId?: string;
         requestId: string;
+        /** How the caller passed the /api/v1/cai/* gate. Never contains the token. */
+        caiAuthMode?: "local-demo-bypass" | "token" | "token-not-required";
       };
     }
   }
