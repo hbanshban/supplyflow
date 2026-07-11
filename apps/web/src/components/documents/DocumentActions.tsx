@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Loader2, Download } from "lucide-react";
 import type { TradeDocument } from "@supplyflow/shared";
 import { useToast } from "@/components/ui/Toast";
 import {
@@ -11,7 +11,8 @@ import {
   convertQuotationToInvoice,
   createDeliveryNote,
   updateInvoiceStatus,
-  deliverDeliveryNote
+  deliverDeliveryNote,
+  downloadDocumentPdf
 } from "@/lib/api-client";
 
 interface ActionDef {
@@ -29,6 +30,7 @@ export function DocumentActions({ doc, onChanged }: { doc: TradeDocument; onChan
   const router = useRouter();
   const { toast, ToastHost } = useToast();
   const [busy, setBusy] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
 
   const actions: ActionDef[] = [];
 
@@ -86,8 +88,6 @@ export function DocumentActions({ doc, onChanged }: { doc: TradeDocument; onChan
     });
   }
 
-  if (actions.length === 0) return null;
-
   async function handle(action: ActionDef) {
     setBusy(action.label);
     try {
@@ -105,13 +105,39 @@ export function DocumentActions({ doc, onChanged }: { doc: TradeDocument; onChan
     }
   }
 
+  async function handleDownloadPdf() {
+    setDownloading(true);
+    try {
+      await downloadDocumentPdf(doc.type, doc.id);
+      toast.success("PDF généré — téléchargement lancé.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Téléchargement du PDF impossible.");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  const disabled = busy !== null || downloading;
+
   return (
     <div className="no-print flex flex-wrap items-center gap-2">
+      <button
+        onClick={handleDownloadPdf}
+        disabled={disabled}
+        className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-40"
+      >
+        {downloading ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+        ) : (
+          <Download className="h-4 w-4" aria-hidden />
+        )}
+        Télécharger PDF
+      </button>
       {actions.map((a) => (
         <button
           key={a.label}
           onClick={() => handle(a)}
-          disabled={busy !== null}
+          disabled={disabled}
           className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium disabled:opacity-40 ${
             a.tone === "primary"
               ? "bg-primary text-white hover:bg-primary-dark"

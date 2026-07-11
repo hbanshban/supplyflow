@@ -8,6 +8,7 @@ import { nextDocumentNumber } from "../document-sequences/sequence.service.js";
 import { requirePermission } from "../rbac/rbac.middleware.js";
 import { requireTenantId } from "../../utils/tenant.js";
 import { normalizeQuotationItems } from "./quotation-totals.js";
+import { buildDocumentPdf, quotationToRenderable, sendDocumentPdf } from "../documents/document-pdf.js";
 
 export const quotationsRouter = Router();
 
@@ -113,6 +114,28 @@ quotationsRouter.get(
     }
 
     res.json({ data });
+  })
+);
+
+quotationsRouter.get(
+  "/:id/pdf",
+  requirePermission("quotations.read"),
+  asyncHandler(async (req, res) => {
+    const tenantId = requireTenantId(req);
+    const quotation = await prisma.quotation.findFirst({
+      where: { id: req.params.id, tenantId, deletedAt: null },
+      include: {
+        customer: true,
+        items: { orderBy: { sortOrder: "asc" }, include: { product: true } }
+      }
+    });
+
+    if (!quotation) {
+      throw new AppError(404, "NOT_FOUND", "Quotation not found.");
+    }
+
+    const { buffer, filename } = await buildDocumentPdf(quotationToRenderable(quotation), tenantId);
+    sendDocumentPdf(res, buffer, filename);
   })
 );
 

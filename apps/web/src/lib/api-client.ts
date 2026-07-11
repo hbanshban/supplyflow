@@ -633,6 +633,64 @@ export async function deliverDeliveryNote(id: string) {
   return sendJson<{ id: string; status: string }>(`/delivery-notes/${id}/deliver`, "POST", {});
 }
 
+// ── Document PDF export (server-generated) ──────────────────────────────────
+const PDF_PATH_BY_TYPE: Record<string, string> = {
+  devis: "quotations",
+  facture: "invoices",
+  bon_livraison: "delivery-notes"
+};
+
+function filenameFromDisposition(header: string | null): string | undefined {
+  if (!header) return undefined;
+  const match = /filename="?([^"]+)"?/.exec(header);
+  return match?.[1];
+}
+
+/**
+ * Fetch a server-generated PDF for a document and trigger a browser download.
+ * The API enforces auth/RBAC and does the rendering; this only streams the
+ * resulting application/pdf and never mutates document state.
+ */
+export async function downloadDocumentPdf(type: string, id: string): Promise<void> {
+  const segment = PDF_PATH_BY_TYPE[type];
+  if (!segment) {
+    throw new Error("Type de document non pris en charge pour le PDF.");
+  }
+
+  const response = await fetch(endpoint(`/${segment}/${id}/pdf`), {
+    cache: "no-store",
+    headers: {
+      "x-tenant-code": ACTIVE_TENANT_CODE,
+      ...authHeaders()
+    }
+  });
+
+  if (!response.ok) {
+    let message = `Échec du téléchargement du PDF (${response.status}).`;
+    try {
+      const payload = (await response.json()) as { error?: { message?: string } };
+      if (payload.error?.message) message = payload.error.message;
+    } catch {
+      // non-JSON error body — keep the default message
+    }
+    throw new Error(message);
+  }
+
+  const blob = await response.blob();
+  const filename = filenameFromDisposition(response.headers.get("content-disposition")) ?? `${segment}-${id}.pdf`;
+  const url = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 // ── Public inquiries ────────────────────────────────────────────────────────
 export type InquiryRow = {
   id: string;
