@@ -8,6 +8,7 @@ import {
   type TradeDocument,
 } from "@supplyflow/shared";
 import { branding } from "@/config/branding";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 
 /**
  * Visual document preview — layout modeled on MATOS's existing Excel templates
@@ -59,6 +60,7 @@ export function DocumentPreview({ doc }: { doc: TradeDocument }) {
           <h1 className="text-2xl font-bold tracking-wide" style={{ color: b.colors.primary }}>
             {TITLES[doc.type]}
           </h1>
+          <div className="mt-1 flex justify-end"><StatusBadge status={doc.status} /></div>
           <table className="mt-2 ml-auto text-xs">
             <tbody>
               {metaRows.map(([k, v]) => (
@@ -99,12 +101,12 @@ export function DocumentPreview({ doc }: { doc: TradeDocument }) {
       <table className="mt-6 w-full border-collapse text-xs">
         <thead>
           <tr style={{ backgroundColor: b.colors.primary }} className="text-white">
-            <th className="border border-gray-300 px-2 py-1.5 text-left">ITEM</th>
+            <th className="border border-gray-300 px-2 py-1.5 text-left">N°</th>
             <th className="border border-gray-300 px-2 py-1.5 text-left">DESCRIPTION</th>
             <th className="border border-gray-300 px-2 py-1.5 text-left">RÉFÉRENCE</th>
             <th className="border border-gray-300 px-2 py-1.5 text-right">QUANTITÉ</th>
-            {showPrices && <th className="border border-gray-300 px-2 py-1.5 text-right">PU</th>}
-            {showPrices && <th className="border border-gray-300 px-2 py-1.5 text-right">PT</th>}
+            {showPrices && <th className="border border-gray-300 px-2 py-1.5 text-right">PRIX UNIT. (MRU)</th>}
+            {showPrices && <th className="border border-gray-300 px-2 py-1.5 text-right">TOTAL (MRU)</th>}
           </tr>
         </thead>
         <tbody>
@@ -165,7 +167,7 @@ export function DocumentPreview({ doc }: { doc: TradeDocument }) {
         )}
         {doc.type === "facture" && b.bank && (
           <div className="w-72 border border-gray-300">
-            <p className="border-b border-gray-300 bg-gray-50 px-2 py-1 font-bold">INFORMATION DE PAIEMENT</p>
+            <p className="border-b border-gray-300 bg-gray-50 px-2 py-1 font-bold">COORDONNÉES DE PAIEMENT</p>
             <dl className="space-y-0.5 px-2 py-2">
               <Row k="Banque" v={b.bank.name} />
               <Row k="Nom complet" v={b.bank.accountHolder} />
@@ -196,7 +198,7 @@ export function DocumentPreview({ doc }: { doc: TradeDocument }) {
           <div className="mt-2 h-20 border border-dashed border-gray-300" />
         </div>
         <div>
-          <p className="font-bold">Pour {b.legalName}</p>
+          <p className="font-bold">Pour {b.legalName} — signature et cachet</p>
           <div className="mt-2 h-20 border border-dashed border-gray-300" />
         </div>
       </div>

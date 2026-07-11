@@ -72,7 +72,24 @@ stockMovementsRouter.get(
       orderBy: { occurredAt: "desc" }
     });
 
-    res.json({ data });
+    const deliveryIds = [...new Set(data.filter((movement) => movement.sourceType === "delivery_note" && movement.sourceId).map((movement) => movement.sourceId!))];
+    const deliveryNotes = deliveryIds.length
+      ? await prisma.deliveryNote.findMany({
+          where: { tenantId, id: { in: deliveryIds } },
+          select: { id: true, deliveryNumber: true }
+        })
+      : [];
+    const deliveryReferences = new Map(deliveryNotes.map((note) => [note.id, note.deliveryNumber]));
+
+    res.json({
+      data: data.map((movement) => ({
+        ...movement,
+        sourceReference:
+          movement.sourceType === "delivery_note" && movement.sourceId
+            ? deliveryReferences.get(movement.sourceId) ?? movement.sourceId
+            : movement.sourceId ?? movement.sourceType
+      }))
+    });
   })
 );
 

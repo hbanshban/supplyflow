@@ -119,6 +119,7 @@ export type DocumentStatus =
   | "signe"
   | "recu"
   | "cloture"
+  | "converti_facture"
   // Raw DB statuses passed through for invoices/BL (rendered by StatusBadge).
   | "draft"
   | "issued"
