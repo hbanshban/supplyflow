@@ -68,3 +68,15 @@ Ce document délimite ce qui est **montré et livrable** dans la première étap
 - Module **Assistant IA commercial** (option).
 - Application mobile native.
 - Automatisation WhatsApp, paiements en ligne, tableaux de bord avancés.
+
+
+---
+
+## Mise à jour polish (feat/matos-demo-polish)
+
+Désormais **fonctionnels de bout en bout** sur base réelle : ajustement de stock
+(entrée/sortie avec motif), actions de statut facture (émise → payée → annulée),
+création de bon de livraison depuis un devis et **« Marquer livré »** qui décrémente
+le stock, tableau de bord à indicateurs réels, et enregistrement des demandes de devis
+du site (menu **Ventes → Demandes**). Ces étapes peuvent être montrées en direct.
+L’assistant IA reste masqué (option séparée).

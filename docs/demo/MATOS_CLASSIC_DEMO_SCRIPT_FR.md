@@ -139,3 +139,15 @@ L'API est complète ; certaines actions ne sont pas encore exposées dans l'inte
 
 **Règle** : ne jamais improviser une fonctionnalité absente. Dire « cet écran arrive » est
 préférable à laisser croire qu'elle existe.
+
+
+---
+
+## Mise à jour polish (feat/matos-demo-polish)
+
+Désormais **fonctionnels de bout en bout** sur base réelle : ajustement de stock
+(entrée/sortie avec motif), actions de statut facture (émise → payée → annulée),
+création de bon de livraison depuis un devis et **« Marquer livré »** qui décrémente
+le stock, tableau de bord à indicateurs réels, et enregistrement des demandes de devis
+du site (menu **Ventes → Demandes**). Ces étapes peuvent être montrées en direct.
+L’assistant IA reste masqué (option séparée).

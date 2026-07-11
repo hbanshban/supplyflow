@@ -45,7 +45,9 @@ const movementColumns: Column<StockMovement>[] = [
   { key: "ref", header: "Référence doc.", render: (m) => <span className="font-mono text-xs">{m.ref ?? "—"}</span> }
 ];
 
-const summaryColumns: Column<StockSummaryRow>[] = [
+type SummaryTableRow = StockSummaryRow & { id: string };
+
+const summaryColumns: Column<SummaryTableRow>[] = [
   { key: "sku", header: "Référence", render: (s) => <span className="font-mono text-xs">{s.sku}</span> },
   { key: "name", header: "Produit", render: (s) => <span className="font-medium">{s.name}</span> },
   { key: "categoryName", header: "Catégorie", render: (s) => s.categoryName ?? "—" },
@@ -125,7 +127,7 @@ export default function StockPage() {
         <div className="space-y-8">
           <section>
             <h2 className="mb-3 text-sm font-semibold text-gray-500 uppercase">État du stock</h2>
-            <DataTable columns={summaryColumns} rows={summary} searchKeys={["name", "sku"]} emptyTitle="Aucun produit en stock" />
+            <DataTable columns={summaryColumns} rows={summary.map((s) => ({ ...s, id: s.productId }))} searchKeys={["name", "sku"]} emptyTitle="Aucun produit en stock" />
           </section>
           <section>
             <h2 className="mb-3 text-sm font-semibold text-gray-500 uppercase">Journal des mouvements</h2>

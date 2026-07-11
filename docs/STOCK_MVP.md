@@ -38,3 +38,15 @@
   - purchase in
   - delivery out
 - Add delivered-BL stock exit behavior behind config.
+
+
+---
+
+## Mise à jour — branche feat/matos-demo-polish (juillet 2026)
+
+Parcours classiques finalisés et vérifiés en base réelle. Voir
+[demo/MATOS_DEMO_POLISH_CHANGES_FR.md](./demo/MATOS_DEMO_POLISH_CHANGES_FR.md) pour le détail :
+validation API 400 (au lieu de 500), ajustement de stock, actions de statut facture,
+livraison BL avec sortie de stock (idempotente), indicateurs de tableau de bord réels,
+et flux public « Demande de devis » (voir [PUBLIC_INQUIRY_MVP.md](./PUBLIC_INQUIRY_MVP.md)).
+CAI reste masqué et désactivé par défaut.
