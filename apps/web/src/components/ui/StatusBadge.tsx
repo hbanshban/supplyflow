@@ -1,3 +1,5 @@
+import { documentStatusLabel } from "@supplyflow/shared";
+
 const STYLES: Record<string, string> = {
   // documents
   brouillon: "bg-gray-100 text-gray-700",
@@ -12,6 +14,7 @@ const STYLES: Record<string, string> = {
   signe: "bg-green-100 text-green-800",
   recu: "bg-green-100 text-green-800",
   cloture: "bg-gray-100 text-gray-700",
+  converti_facture: "bg-purple-100 text-purple-800",
   // rental
   disponible: "bg-green-100 text-green-800",
   loue: "bg-blue-100 text-blue-800",
@@ -55,6 +58,7 @@ const LABELS: Record<string, string> = {
   signe: "Signé",
   recu: "Reçu",
   cloture: "Clôturé",
+  converti_facture: "Converti en facture",
   disponible: "Disponible",
   loue: "Loué",
   maintenance: "Maintenance",
@@ -76,7 +80,7 @@ const LABELS: Record<string, string> = {
   draft: "Brouillon",
   issued: "Émise",
   paid: "Payée",
-  partial: "Partiel",
+  partial: "Partiellement payée",
   unpaid: "Impayée",
   cancelled: "Annulée",
   delivered: "Livré",
@@ -89,7 +93,7 @@ export function StatusBadge({ status }: { status: string }) {
         STYLES[status] ?? "bg-gray-100 text-gray-700"
       }`}
     >
-      {LABELS[status] ?? status}
+      {LABELS[status] ?? documentStatusLabel(status)}
     </span>
   );
 }

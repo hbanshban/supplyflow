@@ -59,9 +59,23 @@ export function DocumentActions({ doc, onChanged }: { doc: TradeDocument; onChan
   }
 
   if (doc.type === "facture") {
-    actions.push({ label: "Marquer émise", run: async () => { await updateInvoiceStatus(doc.id, "issued"); return undefined; } });
-    actions.push({ label: "Marquer payée", tone: "primary", run: async () => { await updateInvoiceStatus(doc.id, "paid"); return undefined; } });
-    actions.push({ label: "Annuler", tone: "danger", run: async () => { await updateInvoiceStatus(doc.id, "cancelled"); return undefined; } });
+    if (doc.status === "draft") {
+      actions.push({ label: "Émettre la facture", tone: "primary", run: async () => { await updateInvoiceStatus(doc.id, "issued"); return undefined; } });
+      actions.push({ label: "Annuler la facture", tone: "danger", run: async () => { await updateInvoiceStatus(doc.id, "cancelled"); return undefined; } });
+    }
+    if (["issued", "partial", "unpaid"].includes(doc.status)) {
+      actions.push({ label: "Marquer comme payée", tone: "primary", run: async () => { await updateInvoiceStatus(doc.id, "paid"); return undefined; } });
+      actions.push({ label: "Annuler la facture", tone: "danger", run: async () => { await updateInvoiceStatus(doc.id, "cancelled"); return undefined; } });
+    }
+    if (doc.status !== "cancelled") {
+      actions.push({
+        label: "Créer le bon de livraison",
+        run: async () => {
+          const res = await createDeliveryNote({ invoiceId: doc.id });
+          return res?.id ? `/admin/documents/${res.id}` : undefined;
+        }
+      });
+    }
   }
 
   if (doc.type === "bon_livraison" && doc.status !== "livre" && doc.status !== "signe") {

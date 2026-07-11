@@ -36,6 +36,11 @@ body {
   color: #1c1917;
 }
 
+.doc-sheet table,
+.doc-sheet tr {
+  break-inside: avoid;
+}
+
 @media print {
   body * {
     visibility: hidden;
@@ -49,8 +54,16 @@ body {
     inset: 0;
     margin: 0 !important;
     box-shadow: none !important;
+    width: 190mm !important;
+    min-height: 277mm !important;
+    padding: 8mm !important;
   }
   .no-print {
     display: none !important;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
   }
 }

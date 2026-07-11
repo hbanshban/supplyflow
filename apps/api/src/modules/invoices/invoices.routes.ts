@@ -101,7 +101,11 @@ invoicesRouter.patch(
         where: { id: req.params.id },
         data: {
           status: target as never,
-          ...(target === "issued" && !existing.issueDate ? { issueDate: new Date() } : {})
+          ...(target === "issued"
+            ? { issuedAt: existing.issuedAt ?? new Date(), issueDate: existing.issueDate ?? new Date() }
+            : {}),
+          ...(target === "paid" ? { paidAmount: existing.totalAmount, balanceDue: 0 } : {}),
+          ...(target === "cancelled" ? { cancelledAt: new Date() } : {})
         },
         include: invoiceInclude
       });

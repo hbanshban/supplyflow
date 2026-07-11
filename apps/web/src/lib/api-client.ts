@@ -133,6 +133,7 @@ type ApiStockMovement = {
   quantity: string | number;
   notes?: string | null;
   sourceType?: string | null;
+  sourceReference?: string | null;
   product?: {
     sku?: string | null;
     name?: string | null;
@@ -247,7 +248,7 @@ function documentStatus(status: string): TradeDocument["status"] {
     case "rejected":
       return "refuse";
     case "converted_to_invoice":
-      return "cloture";
+      return "converti_facture";
     default:
       return "brouillon";
   }
@@ -446,7 +447,7 @@ export async function listStockMovements(): Promise<StockMovement[] | undefined>
       type: movement.movementType.includes("adjustment") ? "ajustement" : outgoing ? "sortie" : "entree",
       qty: outgoing ? -quantity : quantity,
       reason: movement.notes ?? movement.movementType,
-      ref: movement.sourceType ?? undefined
+      ref: movement.sourceReference ?? movement.sourceType ?? undefined
     };
   });
 }

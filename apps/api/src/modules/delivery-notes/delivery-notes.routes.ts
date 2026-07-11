@@ -72,6 +72,16 @@ deliveryNotesRouter.post(
     if (!invoice && !quotation) {
       throw new AppError(400, "SOURCE_REQUIRED", "invoiceId or quotationId is required.");
     }
+    if (invoice?.status === "cancelled") {
+      throw new AppError(409, "INVALID_SOURCE_STATUS", "Une facture annulée ne peut pas créer un bon de livraison.");
+    }
+    if (quotation && !["accepted", "converted_to_invoice"].includes(quotation.status)) {
+      throw new AppError(
+        409,
+        "INVALID_SOURCE_STATUS",
+        "Le devis doit être accepté ou converti en facture avant de créer un bon de livraison."
+      );
+    }
 
     const sourceItems = invoice?.items ?? quotation?.items ?? [];
     const created = await prisma.$transaction(async (tx) => {
@@ -126,7 +136,11 @@ deliveryNotesRouter.post(
       throw new AppError(404, "NOT_FOUND", "Delivery note not found.");
     }
     if (note.status === "delivered") {
-      return res.json({ data: note }); // idempotent
+      throw new AppError(
+        409,
+        "ALREADY_DELIVERED",
+        "Ce bon de livraison est déjà livré. Le stock n'a pas été modifié."
+      );
     }
 
     const location = await prisma.stockLocation.findFirst({
@@ -138,6 +152,20 @@ deliveryNotesRouter.post(
     }
 
     const updated = await prisma.$transaction(async (tx) => {
+      // Claim the transition atomically. Concurrent/repeated requests cannot
+      // both post stock exits because only one can change draft → delivered.
+      const claimed = await tx.deliveryNote.updateMany({
+        where: { id: note.id, tenantId, status: "draft", deletedAt: null },
+        data: { status: "delivered", deliveryDate: new Date(), deliveredAt: new Date() }
+      });
+      if (claimed.count !== 1) {
+        throw new AppError(
+          409,
+          "ALREADY_DELIVERED",
+          "Ce bon de livraison est déjà livré. Le stock n'a pas été modifié."
+        );
+      }
+
       // Post one stock exit per line that references a product.
       for (const item of note.items) {
         if (!item.productId) continue;
@@ -160,7 +188,7 @@ deliveryNotesRouter.post(
 
       const record = await tx.deliveryNote.update({
         where: { id: note.id },
-        data: { status: "delivered", deliveryDate: new Date() },
+        data: {},
         include: deliveryNoteInclude
       });
 
