@@ -5,6 +5,7 @@ import { asyncHandler } from "../../http/async-handler.js";
 import { writeAudit } from "../audit/audit.service.js";
 import { requirePermission } from "../rbac/rbac.middleware.js";
 import { requireTenantId } from "../../utils/tenant.js";
+import { buildDocumentPdf, invoiceToRenderable, sendDocumentPdf } from "../documents/document-pdf.js";
 
 export const invoicesRouter = Router();
 
@@ -61,6 +62,25 @@ invoicesRouter.get(
     }
 
     res.json({ data });
+  })
+);
+
+invoicesRouter.get(
+  "/:id/pdf",
+  requirePermission("invoices.read"),
+  asyncHandler(async (req, res) => {
+    const tenantId = requireTenantId(req);
+    const invoice = await prisma.invoice.findFirst({
+      where: { id: req.params.id, tenantId, deletedAt: null },
+      include: invoiceInclude
+    });
+
+    if (!invoice) {
+      throw new AppError(404, "NOT_FOUND", "Invoice not found.");
+    }
+
+    const { buffer, filename } = await buildDocumentPdf(invoiceToRenderable(invoice), tenantId);
+    sendDocumentPdf(res, buffer, filename);
   })
 );
 

@@ -6,6 +6,7 @@ import { writeAudit } from "../audit/audit.service.js";
 import { nextDocumentNumber } from "../document-sequences/sequence.service.js";
 import { requirePermission } from "../rbac/rbac.middleware.js";
 import { requireTenantId } from "../../utils/tenant.js";
+import { buildDocumentPdf, deliveryNoteToRenderable, sendDocumentPdf } from "../documents/document-pdf.js";
 
 export const deliveryNotesRouter = Router();
 
@@ -45,6 +46,25 @@ deliveryNotesRouter.get(
     }
 
     res.json({ data });
+  })
+);
+
+deliveryNotesRouter.get(
+  "/:id/pdf",
+  requirePermission("delivery_notes.read"),
+  asyncHandler(async (req, res) => {
+    const tenantId = requireTenantId(req);
+    const deliveryNote = await prisma.deliveryNote.findFirst({
+      where: { id: req.params.id, tenantId, deletedAt: null },
+      include: deliveryNoteInclude
+    });
+
+    if (!deliveryNote) {
+      throw new AppError(404, "NOT_FOUND", "Delivery note not found.");
+    }
+
+    const { buffer, filename } = await buildDocumentPdf(deliveryNoteToRenderable(deliveryNote), tenantId);
+    sendDocumentPdf(res, buffer, filename);
   })
 );
 
