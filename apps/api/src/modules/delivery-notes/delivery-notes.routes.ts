@@ -6,7 +6,8 @@ import { writeAudit } from "../audit/audit.service.js";
 import { nextDocumentNumber } from "../document-sequences/sequence.service.js";
 import { requirePermission } from "../rbac/rbac.middleware.js";
 import { requireTenantId } from "../../utils/tenant.js";
-import { buildDocumentPdf, deliveryNoteToRenderable, sendDocumentPdf } from "../documents/document-pdf.js";
+import { buildDocumentPdf, deliveryNoteToRenderable, loadCompanyProfile, sendDocumentPdf } from "../documents/document-pdf.js";
+import { archiveDocumentPdf } from "../documents/document-archive.service.js";
 
 export const deliveryNotesRouter = Router();
 
@@ -170,6 +171,7 @@ deliveryNotesRouter.post(
     if (!location) {
       throw new AppError(400, "NO_STOCK_LOCATION", "No stock location configured for this tenant.");
     }
+    const company = await loadCompanyProfile(tenantId);
 
     const updated = await prisma.$transaction(async (tx) => {
       // Claim the transition atomically. Concurrent/repeated requests cannot
@@ -220,6 +222,18 @@ deliveryNotesRouter.post(
         entityId: note.id,
         beforeData: { status: note.status },
         afterData: { status: "delivered", stockExits: note.items.filter((i) => i.productId).length }
+      });
+
+      await archiveDocumentPdf({
+        tx,
+        tenantId,
+        actorUserId: req.context.userId,
+        documentId: record.id,
+        documentNumber: record.deliveryNumber,
+        kind: "delivery_note",
+        event: "delivery_note.delivered",
+        document: deliveryNoteToRenderable(record),
+        company
       });
 
       return record;

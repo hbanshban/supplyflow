@@ -5,7 +5,8 @@ import { asyncHandler } from "../../http/async-handler.js";
 import { writeAudit } from "../audit/audit.service.js";
 import { requirePermission } from "../rbac/rbac.middleware.js";
 import { requireTenantId } from "../../utils/tenant.js";
-import { buildDocumentPdf, invoiceToRenderable, sendDocumentPdf } from "../documents/document-pdf.js";
+import { buildDocumentPdf, invoiceToRenderable, loadCompanyProfile, sendDocumentPdf } from "../documents/document-pdf.js";
+import { archiveDocumentPdf } from "../documents/document-archive.service.js";
 
 export const invoicesRouter = Router();
 
@@ -116,6 +117,8 @@ invoicesRouter.patch(
       );
     }
 
+    const company = ["issued", "paid"].includes(target) ? await loadCompanyProfile(tenantId) : null;
+
     const updated = await prisma.$transaction(async (tx) => {
       const record = await tx.invoice.update({
         where: { id: req.params.id },
@@ -138,6 +141,19 @@ invoicesRouter.patch(
         beforeData: { status: existing.status },
         afterData: { status: target }
       });
+      if (company && (target === "issued" || target === "paid")) {
+        await archiveDocumentPdf({
+          tx,
+          tenantId,
+          actorUserId: req.context.userId,
+          documentId: record.id,
+          documentNumber: record.invoiceNumber,
+          kind: "invoice",
+          event: `invoice.${target}`,
+          document: invoiceToRenderable(record),
+          company
+        });
+      }
       return record;
     });
 
