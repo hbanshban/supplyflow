@@ -6,8 +6,10 @@ import { quotationsRouter } from "./quotations/quotations.routes.js";
 import { invoicesRouter } from "./invoices/invoices.routes.js";
 import { deliveryNotesRouter } from "./delivery-notes/delivery-notes.routes.js";
 import { prisma } from "../db/prisma.js";
+import { archiveDocumentPdf } from "./documents/document-archive.service.js";
 
 vi.mock("../modules/audit/audit.service.js", () => ({ writeAudit: vi.fn() }));
+vi.mock("../modules/documents/document-archive.service.js", () => ({ archiveDocumentPdf: vi.fn() }));
 vi.mock("../modules/document-sequences/sequence.service.js", () => ({
   nextDocumentNumber: vi.fn(async (_tx: unknown, _tenant: string, type: string) =>
     type === "quotation" ? "DEV-TEST-001" : type === "invoice" ? "FAC-TEST-001" : "BL-TEST-001"
@@ -21,6 +23,8 @@ vi.mock("../db/prisma.js", () => ({
     deliveryNote: { create: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
     stockLocation: { findFirst: vi.fn() },
     stockMovement: { create: vi.fn() },
+    companySetting: { findFirst: vi.fn() },
+    tenant: { findFirst: vi.fn() },
     auditLog: { create: vi.fn() }
   }
 }));
@@ -56,6 +60,7 @@ describe("MATOS devis → facture → BL → stock workflow", () => {
     invoice = null;
     deliveryNote = null;
     movements = [];
+    vi.mocked(archiveDocumentPdf).mockReset().mockResolvedValue({} as never);
 
     (prisma.$transaction as any).mockImplementation(async (callback: any) => callback(prisma));
     (prisma.quotation.create as any).mockImplementation(async ({ data }: any) => {
@@ -88,6 +93,8 @@ describe("MATOS devis → facture → BL → stock workflow", () => {
     });
     (prisma.deliveryNote.update as any).mockImplementation(async () => deliveryNote);
     vi.mocked(prisma.stockLocation.findFirst).mockResolvedValue({ id: "loc1" } as never);
+    vi.mocked(prisma.companySetting.findFirst).mockResolvedValue(null as never);
+    vi.mocked(prisma.tenant.findFirst).mockResolvedValue({ id: "tenant-1", name: "MATOS", defaultCurrency: "MRU" } as never);
     (prisma.stockMovement.create as any).mockImplementation(async ({ data }: any) => {
       const movement = { id: `m${movements.length + 1}`, ...data };
       movements.push(movement);
@@ -114,9 +121,11 @@ describe("MATOS devis → facture → BL → stock workflow", () => {
 
     await request(server).patch("/invoices/i1/status").send({ status: "issued" }).expect(200);
     expect(invoice?.status).toBe("issued");
+    expect(archiveDocumentPdf).toHaveBeenCalledWith(expect.objectContaining({ kind: "invoice", event: "invoice.issued", documentId: "i1" }));
     await request(server).patch("/invoices/i1/status").send({ status: "paid" }).expect(200);
     expect(invoice?.status).toBe("paid");
     expect(invoice?.balanceDue).toBe(0);
+    expect(archiveDocumentPdf).toHaveBeenCalledWith(expect.objectContaining({ kind: "invoice", event: "invoice.paid", documentId: "i1" }));
 
     const bl = await request(server).post("/delivery-notes").send({ invoiceId: "i1" }).expect(201);
     expect(bl.body.data.status).toBe("draft");
@@ -126,10 +135,12 @@ describe("MATOS devis → facture → BL → stock workflow", () => {
     expect(deliveryNote?.status).toBe("delivered");
     expect(movements).toHaveLength(1);
     expect(movements[0]).toMatchObject({ movementType: "sale_out", quantity: 2, sourceType: "delivery_note", sourceId: "bl1", sourceLineId: "bli1" });
+    expect(archiveDocumentPdf).toHaveBeenCalledWith(expect.objectContaining({ kind: "delivery_note", event: "delivery_note.delivered", documentId: "bl1" }));
 
     const repeated = await request(server).post("/delivery-notes/bl1/deliver").send({}).expect(409);
     expect(repeated.body.error.code).toBe("ALREADY_DELIVERED");
     expect(movements).toHaveLength(1);
+    expect(archiveDocumentPdf).toHaveBeenCalledTimes(3);
   });
 
   it("rejects invalid status transitions and an unaccepted quotation BL", async () => {
