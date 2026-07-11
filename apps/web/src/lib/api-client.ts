@@ -503,6 +503,9 @@ function invoiceToDocument(invoice: ApiInvoice): TradeDocument {
     ...quotationToDocument(invoice),
     type: "facture",
     number: invoice.invoiceNumber ?? "Facture brouillon",
+    // Use the invoice's own status (draft/issued/paid/…), not the quotation
+    // mapping — otherwise every non-draft invoice would show as "Brouillon".
+    status: (invoice.status ?? "draft") as TradeDocument["status"],
     paidMru: asNumber(invoice.paidAmount)
   };
 }

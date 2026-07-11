@@ -118,7 +118,16 @@ export type DocumentStatus =
   | "livre"
   | "signe"
   | "recu"
-  | "cloture";
+  | "cloture"
+  // Raw DB statuses passed through for invoices/BL (rendered by StatusBadge).
+  | "draft"
+  | "issued"
+  | "paid"
+  | "partial"
+  | "unpaid"
+  | "cancelled"
+  | "ready"
+  | "delivered";
 
 export interface DocumentLine {
   item: number;
